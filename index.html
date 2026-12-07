@@ -324,7 +324,6 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
   <div class="scrim" style="background:linear-gradient(270deg,rgba(2,6,11,.82) 0%,rgba(2,6,11,.4) 40%,rgba(2,6,11,0) 62%)"></div>
   <div class="kick" style="left:120px;top:96px">12<i>/</i>제안</div>
   <h2 class="ttl" style="left:120px;top:140px">직접 제안한<br><em>가변 감쇠 설계</em></h2>
-  <div class="badge" style="left:120px;top:330px">PROPOSED BY&nbsp; 20608 박준서</div>
   <div class="glass am" style="left:1060px;top:70px;width:740px;padding:20px 32px"><p style="font-size:25px;line-height:1.55">감쇠계수를 한 가지 값으로 고정하면 승차감과 안정성을 함께 만족시키기 어렵다고 판단했다. 그래서 주행 중 서스펜션의 움직임에 따라 감쇠계수를 바꾸는 가변 감쇠 구조를 <b style="color:var(--am)">직접 고안하여 제안했다.</b></p></div>
   <div class="glass s" data-s="1" data-e="1" style="left:1060px;top:316px;width:740px;padding:20px 32px">
     <div class="cap" style="margin-bottom:10px">서스펜션에 장착한 부품</div>
@@ -351,12 +350,12 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
   <div class="glass s" data-s="2" style="left:920px;top:690px;width:880px;padding:20px 30px;display:flex;gap:30px">
     <div class="mcol"><h4>① 기존 (고정)<span>c = 1000 N·s/m</span></h4><div class="bar3" style="grid-template-columns:1fr 70px;gap:4px 10px"><div class="tr"><i id="q0a"></i></div><b id="z0a"></b><div class="tr"><i id="q0b"></i></div><b id="z0b"></b><div class="tr"><i id="q0c"></i></div><b id="z0c"></b></div></div>
     <div class="mcol"><h4 style="color:var(--am)">② 제안 (가변)<span>c = 400 ↔ 1300 N·s/m</span></h4><div class="bar3" style="grid-template-columns:1fr 70px;gap:4px 10px"><div class="tr"><i class="am" id="q1a"></i></div><b id="z1a"></b><div class="tr"><i class="am" id="q1b"></i></div><b id="z1b"></b><div class="tr"><i class="am" id="q1c"></i></div><b id="z1c"></b></div></div>
-    <div style="width:250px;font-size:22px;line-height:1.72;color:var(--mute);padding-top:60px">승차감<br><span style="font-size:18px">차체 가속도 실효값 [m/s²]</span><br>타이어 접지<br><span style="font-size:18px">타이어 변형 실효값 [mm]</span><br>움직이는 거리<br><span style="font-size:18px">서스펜션 움직임 실효값 [mm]</span></div>
+    <div style="width:250px;font-size:22px;line-height:1.72;color:var(--mute)"><div style="height:62px;font-size:21px;line-height:1.35;color:var(--am);font-weight:600">처음부터 지금까지의<br>평균값</div>승차감<br><span style="font-size:18px">차체 가속도 [m/s²]</span><br>타이어 접지<br><span style="font-size:18px">타이어 변형 [mm]</span><br>움직이는 거리<br><span style="font-size:18px">서스펜션 움직임 [mm]</span></div>
   </div>
-  <div class="glass s" data-s="3" style="left:120px;top:330px;width:760px;padding:20px 32px;background:linear-gradient(180deg,rgba(9,22,34,.9),rgba(4,12,20,.86))"><p style="font-size:24px;line-height:1.55">같은 도로를 같은 속도로 달리게 하여 기존 설계와 <b style="color:var(--am)">내가 제안한 설계</b>를 비교했다. 그 결과 차체의 가속도와 서스펜션의 움직임은 줄었고, 타이어 접지 상태는 거의 같게 유지되었다.</p>
-    <div class="bar3" style="grid-template-columns:200px 1fr;margin-top:12px;font-size:23px;gap:6px 14px"><span>승차감</span><b style="text-align:left;font-size:23px">2.77 → 2.35 m/s² <em style="font-style:normal;color:var(--am)">(약 15% 감소)</em></b>
-    <span>타이어 접지</span><b style="text-align:left;font-size:23px">5.26 → 5.24 mm <em style="font-style:normal;color:var(--mute)">(거의 같음)</em></b>
-    <span>움직이는 거리</span><b style="text-align:left;font-size:23px">30.2 → 26.2 mm <em style="font-style:normal;color:var(--am)">(약 13% 감소)</em></b></div></div>
+  <div class="glass s" data-s="3" style="left:120px;top:330px;width:760px;padding:20px 32px;background:linear-gradient(180deg,rgba(9,22,34,.9),rgba(4,12,20,.86))"><p style="font-size:24px;line-height:1.55">같은 도로를 같은 속도로 달리게 하여 기존 설계와 <b style="color:var(--am)">내가 제안한 설계</b>를 비교했다. 그 결과 차체의 가속도와 서스펜션의 움직임은 줄어 좋아졌고, 타이어 접지 상태는 거의 같게 유지되었다.</p>
+    <div class="bar3" style="grid-template-columns:200px 1fr;margin-top:12px;font-size:23px;gap:6px 14px"><span>승차감</span><b style="text-align:left;font-size:23px">2.77 → 2.35 m/s² <em style="font-style:normal;color:var(--am)">(15% 줄어 좋아짐)</em></b>
+    <span>타이어 접지</span><b style="text-align:left;font-size:23px">5.26 → 5.24 mm <em style="font-style:normal;color:var(--mute)">(거의 같아 비슷함)</em></b>
+    <span>움직이는 거리</span><b style="text-align:left;font-size:23px">30.2 → 26.2 mm <em style="font-style:normal;color:var(--am)">(13% 줄어 좋아짐)</em></b></div></div>
 </section>
 
 <!-- 14 활용 -->
@@ -403,8 +402,8 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 <div class="tag" id="tg18"><span>v</span></div>
 <div class="tag am" id="tg19"><span>a</span></div>
 <div class="tag am" id="tg21"><span id="tg21t">c = 400</span></div>
-<div class="tag" id="tg22"><span>기존 · c=1000</span></div>
-<div class="tag am" id="tg23"><span id="tg23t">내 설계</span></div>
+<div class="tag" id="tg22"><span>기존 서스펜션 · c=1000</span></div>
+<div class="tag am" id="tg23"><span id="tg23t">설계한 서스펜션</span></div>
 <div class="tag am" id="tg20"><span id="tg20t">P = 0 W</span></div>
 
 <div id="hud"><div class="tl">SUSPENSION DYNAMICS / CALCULUS II</div><div class="tr"><b id="pgc">01</b> / 15</div><div id="slow">SLOW MOTION ×<span id="slowv">0.5</span></div><div id="ticks"></div></div>
@@ -956,12 +955,13 @@ S.pp = PH.sdofParams(250, 16000, 1000, 0.1);
 const KS = 16000, CS = 1000, MS = 250;
 
 class CarSim {
-  constructor(i, c, z) { this.i = i; this.c = c; this.z = z; this.qf = new PH.QC(c); this.qr = new PH.QC(c); this.x = 0; this.spin = 0; this.active = i === 0; this.rec = new Rec(['t', 'xs'], 700); this.m = { a: 0, t: 0, s: 0 }; this.warm = 0; this.adapt = null; }
-  reset(x) { this.x = x; this.qf.c = this.qr.c = this.c; this.qf.reset(x + HW); this.qr.reset(x - HW); this.m = { a: 0, t: 0, s: 0 }; this.rec.clear(); this.warm = 0; }
+  constructor(i, c, z) { this.i = i; this.c = c; this.z = z; this.qf = new PH.QC(c); this.qr = new PH.QC(c); this.x = 0; this.spin = 0; this.active = i === 0; this.rec = new Rec(['t', 'xs'], 700); this.m = { a: 0, t: 0, s: 0 }; this.cm = { a: 0, t: 0, s: 0, n: 0 }; this.warm = 0; this.adapt = null; }
+  reset(x) { this.x = x; this.qf.c = this.qr.c = this.c; this.qf.reset(x + HW); this.qr.reset(x - HW); this.m = { a: 0, t: 0, s: 0 }; this.cm = { a: 0, t: 0, s: 0, n: 0 }; this.rec.clear(); this.warm = 0; }
   step(h, v) {
     if (this.adapt) this.qf.adapt = this.qr.adapt = this.adapt; else { this.qf.adapt = this.qr.adapt = null; this.qf.c = this.qr.c = this.c; }
     this.qf.step(h, this.x + HW, v); this.qr.step(h, this.x - HW, v); this.x += v * h; this.spin += v * h / RW;
     const k = h / 3, q = this.qf; this.warm += h;
+    const cm = this.cm; cm.a += q.as * q.as; cm.t += (q.xu - q.y) ** 2; cm.s += (q.xs - q.xu) ** 2; cm.n++;
     this.m.a += (q.as * q.as - this.m.a) * k; this.m.t += ((q.xu - q.y) ** 2 - this.m.t) * k; this.m.s += ((q.xs - q.xu) ** 2 - this.m.s) * k;
   }
 }
@@ -1243,9 +1243,9 @@ function draw13() {
   P.rec(S.sims[1].rec, 't', 'xs', '#cfe9f5', 2.4, o); P.rec(S.sims[2].rec, 't', 'xs', GC.am, 3.4, o);
   P.text('기존 고정', P.o.l + 10, 18, '#cfe9f5', 'left', 16); P.text('제안 가변', P.o.l + 110, 18, GC.am, 'left', 16); P.end();
   const refs = [4, 8, 40];
-  [1, 2].forEach((si, k) => { const c = S.sims[si], vals = [Math.sqrt(c.m.a), Math.sqrt(c.m.t) * 1000, Math.sqrt(c.m.s) * 1000], ids = ['a', 'b', 'c'];
+  [1, 2].forEach((si, k) => { const c = S.sims[si], n = Math.max(1, c.cm.n), vals = [Math.sqrt(c.cm.a / n), Math.sqrt(c.cm.t / n) * 1000, Math.sqrt(c.cm.s / n) * 1000], ids = ['a', 'b', 'c'];
     vals.forEach((v, j) => { const wd = Math.min(100, v / refs[j] * 100); $('q' + k + ids[j]).style.width = wd.toFixed(0) + '%'; if (_rd % 5 === 0) $('z' + k + ids[j]).textContent = v.toFixed(v < 10 ? 2 : 1); }); });
-  _rd++; setTxt('tg23t', '내 설계 · c = ' + Math.round(S.sims[2].qf.c));
+  _rd++; setTxt('tg23t', '설계한 서스펜션 · c = ' + Math.round(S.sims[2].qf.c));
 }
 function bindDraw() {
   SC[4].draw = draw5; SC[5].draw = draw6; SC[6].draw = draw7; SC[7].draw = draw8; SC[8].draw = draw9; SC[9].draw = draw10; SC[10].draw = draw11; SC[11].draw = draw12; SC[12].draw = draw13;
