@@ -1,0 +1,1515 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>자동차 서스펜션의 동역학적 모델링과 진동 에너지 소산 분석</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<style>
+/* 방향: 어두운 청사진 도면 위의 시네마틱 3D. 청록(구조·운동)과 앰버(에너지) 두 색만 쓴다. 1920x1080 고정 무대를 화면에 맞춰 축소. */
+:root{--bg:#04090f;--ink:#e8f3f9;--mute:#8ba5b8;--dim:#5c7487;--cy:#2ee6d2;--am:#ffb454;--line:rgba(110,230,255,.20);
+--ff:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;--fm:'IBM Plex Mono','SFMono-Regular',Consolas,monospace}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:#000;color:var(--ink);overflow:hidden;font-family:var(--ff);-webkit-font-smoothing:antialiased}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center center;background:var(--bg);overflow:hidden}
+#gl{position:absolute;left:0;top:0;width:1920px;height:1080px;display:block}
+#vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,rgba(0,0,0,0) 52%,rgba(0,0,0,.55) 100%)}
+.ov{position:absolute;inset:0;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .45s ease,visibility 0s .45s}
+.ov.on{opacity:1;visibility:visible;transition:opacity .6s ease .15s,visibility 0s}
+.ov .glass,.ov input,.ov button{pointer-events:auto}
+.scrim{position:absolute;inset:0;pointer-events:none}
+.kick{position:absolute;font:500 22px/1 var(--fm);letter-spacing:.2em;text-transform:uppercase;color:var(--cy)}
+.kick i{font-style:normal;color:var(--dim);margin:0 .6em}
+.ttl{position:absolute;margin:0;font-weight:800;font-size:68px;line-height:1.18;letter-spacing:-.03em;text-shadow:0 2px 30px rgba(0,0,0,.7)}
+.ttl em{font-style:normal;color:var(--cy)}
+.ov p,.txt,.ttl,.qcard p{word-break:keep-all}
+.txt{position:absolute;margin:0;font-size:31px;line-height:1.62;font-weight:400;color:#cfe1ec;text-shadow:0 2px 18px rgba(0,0,0,.85)}
+.glass{position:absolute;padding:30px 36px;background:linear-gradient(180deg,rgba(9,22,34,.74),rgba(4,12,20,.66));border:1px solid var(--line);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.glass::before,.glass::after{content:"";position:absolute;width:18px;height:18px;border:2px solid var(--cy);opacity:.9}
+.glass::before{left:-1px;top:-1px;border-right:0;border-bottom:0}.glass::after{right:-1px;bottom:-1px;border-left:0;border-top:0}
+.glass.am::before,.glass.am::after{border-color:var(--am)}
+.glass p{margin:0;font-size:30px;line-height:1.6;color:#d3e4ee}
+.glass p+p{margin-top:14px}
+.glass .cap{font:500 20px/1.3 var(--fm);letter-spacing:.14em;text-transform:uppercase;color:var(--cy);margin-bottom:14px;display:flex;justify-content:space-between}
+.glass.am .cap{color:var(--am)}
+.glass .cap b{font-weight:500;color:var(--dim)}
+.tex{display:inline-block}.tex.d{display:block;text-align:left}
+.katex{color:var(--ink)}
+.eqrow{margin:10px 0;font-size:46px}.eqrow.m{font-size:40px}.eqrow.sm{font-size:32px}.eqrow.xs{font-size:27px}.katex-display{margin:0!important}.katex-display>.katex{text-align:left!important}
+.cy{color:var(--cy)}.am{color:var(--am)}
+.leg{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;font-size:25px;line-height:1.4;color:var(--mute);margin-top:14px;align-items:baseline}
+.leg .tex{font-size:30px;text-align:right;color:var(--ink)}
+.leg.c2{grid-template-columns:auto 1fr auto 1fr;gap:6px 16px}
+.s{opacity:0;transform:translateY(16px);transition:opacity .6s ease,transform .6s ease;pointer-events:none}
+.s.on{opacity:1;transform:none;pointer-events:auto}
+.s[data-e]:not(.on){display:none}
+.sw{position:absolute;left:36px;right:36px;top:76px}
+canvas.pl{display:block;width:100%}
+.note{font-size:26px;line-height:1.5;color:var(--mute)}
+.mono{font-family:var(--fm)}
+.chip{display:inline-block;font:500 20px/1 var(--fm);letter-spacing:.12em;padding:7px 12px;border:1px solid var(--line);color:var(--mute);border-radius:3px}
+.val{font:500 21px/1.5 var(--fm);color:var(--mute);letter-spacing:.04em}
+.val b{color:var(--ink);font-weight:500}
+.tag{position:absolute;left:0;top:0;pointer-events:none;font:500 24px/1 var(--fm);color:#eaf8ff;white-space:nowrap;opacity:0;transition:opacity .5s;will-change:transform}
+.tag.on{opacity:1}
+.tag span{display:inline-block;padding:6px 12px;background:rgba(4,14,24,.72);border:1px solid var(--line);border-left:3px solid var(--cy);border-radius:2px;transform:translate(14px,-50%)}
+.tag.am span{border-left-color:var(--am)}
+.tag sub{font-size:.7em}
+.tag.big span{font-size:30px;padding:8px 16px}
+/* 슬라이드별 */
+#u1 .main{position:absolute;left:120px;bottom:196px;margin:0;font-size:78px;line-height:1.22;font-weight:900;letter-spacing:-.035em;text-shadow:0 4px 40px rgba(0,0,0,.8)}
+#u1 .main em{font-style:normal;color:var(--cy)}
+#u1 .sub{position:absolute;left:124px;bottom:128px;margin:0;font-size:34px;color:#b9d0de;font-weight:400}
+#u1 .who{position:absolute;left:124px;bottom:72px;margin:0;font:500 24px/1 var(--fm);letter-spacing:.14em;color:var(--mute)}
+#u1 .rise{opacity:0;transform:translateY(24px);transition:opacity 1.4s ease,transform 1.4s ease}
+#u1.show .rise{opacity:1;transform:none}
+#u1.show .rise.d2{transition-delay:.5s}#u1.show .rise.d3{transition-delay:1s}#u1.show .rise.d4{transition-delay:1.4s}
+.qcard{position:absolute;left:120px;width:900px;display:flex;gap:26px;align-items:center;padding:20px 32px}
+.qcard .n{font:500 40px/1 var(--fm);color:var(--cy);min-width:70px}
+.qcard p{font-size:33px;line-height:1.45;color:#e6f2f8}
+.bar3{display:grid;grid-template-columns:200px 1fr 120px;gap:10px 16px;align-items:center;font-size:24px;color:var(--mute)}
+.bar3 .tr{height:14px;background:rgba(120,200,230,.12);border-radius:7px;overflow:hidden}
+.bar3 .tr i{display:block;height:100%;width:0;background:var(--cy);border-radius:7px;transition:width .25s}
+.bar3 .tr i.am{background:var(--am)}
+.bar3 b{font:500 22px/1 var(--fm);color:var(--ink);text-align:right}
+.mcol{flex:1}
+.mcol h4{margin:0 0 12px;font-size:27px;font-weight:700;color:#fff}
+.mcol h4 span{display:block;font:500 19px/1.4 var(--fm);color:var(--mute);margin-top:4px;letter-spacing:.06em}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:rgba(120,220,255,.35);border-radius:2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-11px;border-radius:50%;background:var(--am);border:3px solid #04090f;box-shadow:0 0 14px rgba(255,180,84,.7)}
+input[type=range]::-moz-range-track{height:4px;background:rgba(120,220,255,.35)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--am);border:3px solid #04090f}
+.app4{display:grid;grid-template-columns:1fr 1fr;gap:26px;width:100%}
+.app4 .c{display:flex;flex-direction:column;gap:14px}
+.app4 svg{width:84px;height:84px;stroke:var(--cy);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.app4 h4{margin:0;font-size:32px;font-weight:700}
+.app4 p{font-size:27px!important;line-height:1.5!important;color:#b8cedb!important}
+.app4 .c .tx{font:500 20px/1 var(--fm);color:var(--am);letter-spacing:.1em}
+#u13 .big{position:absolute;left:120px;bottom:660px;margin:0;font-size:60px;line-height:1.34;font-weight:800;letter-spacing:-.03em;text-shadow:0 3px 34px rgba(0,0,0,.85)}
+#u13 .big em{font-style:normal;color:var(--cy)}#u13 .big em.a{color:var(--am)}
+#u13 ul{position:absolute;left:124px;bottom:92px;margin:0;padding:0;list-style:none;font-size:29px;line-height:1.7;color:#bcd1de;text-shadow:0 2px 16px rgba(0,0,0,.9)}
+#u13 .pp{position:absolute;left:124px;bottom:74px;width:1640px;font-size:24px;line-height:1.6;color:#bcd1de;text-shadow:0 2px 16px rgba(0,0,0,.9)}#u13 .pp p{margin:0 0 12px}
+#u13 li::before{content:"—";color:var(--cy);margin-right:16px}
+#u13 .grp{position:absolute;inset:0;transition:opacity 1s ease}
+#u13.fin .grp{opacity:0}
+#u13 .end{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;opacity:0;transition:opacity 1.6s ease .5s}
+#u13.fin .end{opacity:1}
+#u13 .end h2{margin:0;font-size:140px;font-weight:900;letter-spacing:-.04em}
+#flash{position:absolute;inset:0;z-index:15;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 58%,#fff 0%,#ffe9bd 30%,rgba(255,170,70,.35) 70%,rgba(255,140,40,0) 100%)}
+#u13 .end h2,#u13 .end p{text-shadow:0 0 22px rgba(2,6,11,.95),0 0 60px rgba(2,6,11,.85)}
+#u13 .end p{margin:0;font:500 28px/1 var(--fm);letter-spacing:.2em;color:var(--mute)}
+/* HUD */
+#hud{position:absolute;inset:0;pointer-events:none;z-index:20;font:500 19px/1 var(--fm);letter-spacing:.16em;color:var(--dim)}
+#hud .tl{position:absolute;left:44px;top:36px}#hud .tr{position:absolute;right:44px;top:36px;color:var(--mute)}
+#hud .tr b{color:var(--cy);font-weight:500}
+#ticks{position:absolute;left:44px;right:44px;bottom:30px;display:flex;gap:6px}
+#ticks i{flex:1;height:3px;background:rgba(120,200,230,.16)}#ticks i.d{background:rgba(46,230,210,.45)}#ticks i.c{background:var(--cy);box-shadow:0 0 10px var(--cy)}
+#slow{position:absolute;right:44px;top:70px;opacity:0;transition:opacity .4s;color:var(--am)}#slow.on{opacity:1}
+#ctrl{position:fixed;right:14px;bottom:18px;display:flex;gap:8px;z-index:50;opacity:.0;transition:opacity .4s}
+#ctrl.on,#ctrl:hover{opacity:1}
+#ctrl button,#ctrl2 button{width:42px;height:42px;border-radius:8px;border:1px solid rgba(110,230,255,.28);background:rgba(6,16,26,.8);color:#d9eef7;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+#ctrl2{position:fixed;left:14px;bottom:18px;display:flex;gap:8px;z-index:50;opacity:0;transition:opacity .4s}#ctrl2.on,#ctrl2:hover{opacity:1}
+#ctrl svg,#ctrl2 svg{width:20px;height:20px;stroke:#d9eef7;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#gate{position:absolute;inset:0;z-index:40;pointer-events:none;display:flex;align-items:flex-end;justify-content:center;padding-bottom:96px;transition:opacity .8s ease}
+#gate.off{opacity:0;pointer-events:none}
+#gate .k{font:500 22px/1 var(--fm);letter-spacing:.34em;color:var(--cy)}
+#gate h1{margin:0;font-size:46px;font-weight:300;letter-spacing:.02em;color:#cfe1ec}
+#gate button{font:500 24px/1 var(--fm);letter-spacing:.3em;color:#04090f;background:var(--cy);border:0;padding:20px 46px;border-radius:2px;cursor:pointer;opacity:.35}
+#gate button.rdy{opacity:1;box-shadow:0 0 40px rgba(46,230,210,.4)}
+#gate .ld{font:400 22px/1 var(--fm);letter-spacing:.3em;color:var(--mute);animation:blk 2.4s ease-in-out infinite}@keyframes blk{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="stage">
+<canvas id="gl"></canvas>
+<div id="vig"></div>
+<div id="flash"></div>
+
+<!-- 01 도입·제목 -->
+<section class="ov" id="u1">
+  <div class="scrim" style="background:linear-gradient(90deg,rgba(2,6,11,.82) 0%,rgba(2,6,11,.55) 38%,rgba(2,6,11,0) 62%),linear-gradient(0deg,rgba(2,6,11,.7) 0%,rgba(2,6,11,0) 45%)"></div>
+  <div class="kick rise" style="left:124px;bottom:420px">Calculus II<i>/</i>Mechanical Engineering<i>/</i>Dynamics</div>
+  <h1 class="main rise d2">자동차 서스펜션의 동역학적 모델링과<br><em>진동 에너지 소산 분석</em></h1>
+  <p class="sub rise d3">미적분Ⅱ의 미분과 정적분으로 읽는 기계공학의 진동 해석</p>
+  <p class="who rise d4">20608 박준서</p>
+</section>
+
+<!-- 02 문제 제기 -->
+<section class="ov" id="u2" data-steps="3">
+  <div class="scrim" style="background:linear-gradient(90deg,rgba(2,6,11,.78) 0%,rgba(2,6,11,.4) 44%,rgba(2,6,11,0) 64%)"></div>
+  <div class="kick" style="left:120px;top:96px">02<i>/</i>선정 동기</div>
+  <h2 class="ttl" style="left:120px;top:140px">선정 동기</h2>
+  <div class="glass" style="left:120px;top:285px;width:940px;padding:12px 24px;display:flex;gap:30px;font-size:25px;color:#dbe9f1"><span class="cy">목차</span><span>1 선정 동기</span><span>2 설명할 내용</span><span>3 예제</span><span>4 알게 된 점</span></div>
+  <p class="txt" style="left:120px;top:362px;width:940px;font-size:24px;line-height:1.55">과속방지턱을 넘을 때 자동차가 위아래로 출렁이다가 점차 안정되는 모습을 보며, 이 움직임을 수학적으로 표현할 수 있을지 궁금해졌다. 이러한 움직임을 조절하는 장치가 서스펜션이며, 그 안에는 스프링과 댐퍼가 사용된다.</p>
+  <div class="glass s" data-s="1" style="left:120px;top:538px;width:940px;padding:16px 26px"><p style="font-size:24px;line-height:1.55">미적분Ⅱ에서 지수함수와 삼각함수의 미분, 정적분을 배우면서 이런 개념이 실제 기계의 움직임을 분석하는 데에도 쓰일 것이라고 생각했다. 특히 서스펜션의 진동은 지수함수와 삼각함수로 나타낼 수 있고, 댐퍼가 소산하는 에너지는 정적분으로 계산할 수 있다는 점이 흥미로웠다.</p></div>
+  <div class="glass s am" data-s="2" style="left:120px;top:752px;width:940px;padding:16px 26px"><p style="font-size:24px;line-height:1.55">평소 기계공학에 관심이 있어, 자동차 서스펜션을 수학적으로 모델링하고 미분과 정적분이 진동 분석에 어떻게 쓰이는지 알아보기로 했다. 또 시뮬레이션을 통해 수식으로 계산한 결과가 실제 움직임과 어떻게 이어지는지도 확인하고자 했다.</p></div>
+  <div class="val" style="position:absolute;right:60px;top:122px;text-align:right;line-height:1.9"><span class="cy">━</span> 노면 높이 &nbsp; <span class="am">━</span> 차체 상하 변위 <b>(×4 확대)</b></div>
+</section>
+
+<!-- 03 서스펜션의 물리적 원리 -->
+<section class="ov" id="u3" data-steps="2">
+  <div class="scrim" style="background:linear-gradient(270deg,rgba(2,6,11,.82) 0%,rgba(2,6,11,.45) 36%,rgba(2,6,11,0) 60%)"></div>
+  <div class="kick" style="left:120px;top:96px">03<i>/</i>설명할 내용</div>
+  <h2 class="ttl" style="left:120px;top:140px">서스펜션의<br><em>스프링과 댐퍼</em></h2>
+  <div class="glass s" data-s="1" style="left:1130px;top:150px;width:670px">
+    <div class="cap">스프링<b>변형 후 원래대로 돌아가려는 힘</b></div>
+    <span class="tex d eqrow" data-t="F_s=-kx"></span>
+    <div class="leg"><span class="tex" data-t="k"></span><span>스프링의 강성 (얼마나 땡땡한가)</span><span class="tex" data-t="x"></span><span>스프링의 변위 (얼마나 눌렸는가)</span></div>
+    <p style="margin-top:18px">변형된 크기에 비례하는 복원력이 생긴다. 강성 k가 클수록 같은 크기로 변형시키는 데 더 큰 힘이 필요하다.</p>
+  </div>
+  <div class="glass am s" data-s="2" style="left:1130px;top:600px;width:670px">
+    <div class="cap">댐퍼<b>움직임에 저항하는 힘</b></div>
+    <span class="tex d eqrow" data-t="F_d=-c\,\dot{x}"></span>
+    <div class="leg"><span class="tex" data-t="c"></span><span>감쇠계수 (얼마나 뻑뻑한가)</span><span class="tex" data-t="\dot{x}"></span><span>움직이는 속도</span></div>
+    <p style="margin-top:18px">움직이는 속도에 비례하는 저항력이 생긴다. 속도가 빠를수록 저항이 커지고, 이 과정에서 운동에너지가 주로 열에너지로 바뀐다.</p>
+  </div>
+  <p class="txt s" data-s="2" style="left:120px;top:860px;width:900px;font-size:26px;line-height:1.55">스프링이 변형된 물체를 원래 위치로 되돌리는 역할을 한다면, 댐퍼는 진동이 계속되는 것을 억제하는 역할을 한다.</p>
+</section>
+
+<!-- 04 1자유도 모델 -->
+<section class="ov" id="u4" data-steps="2">
+  <div class="scrim" style="background:linear-gradient(270deg,rgba(2,6,11,.82) 0%,rgba(2,6,11,.4) 40%,rgba(2,6,11,0) 62%)"></div>
+  <div class="kick" style="left:120px;top:96px">04<i>/</i>설명할 내용</div>
+  <h2 class="ttl" style="left:120px;top:140px">가장 단순한<br><em>1자유도 모델</em></h2>
+  <div class="glass" style="left:1080px;top:130px;width:720px">
+    <div class="cap">1자유도<b>쉽게 보기</b></div>
+    <p>실제 자동차의 복잡한 구조를 단순화해, 질량을 가진 물체가 스프링과 댐퍼에 연결된 모형을 생각했다. 물체를 아래로 눌렀다 놓았을 때 위아래로 어떻게 움직이는지 분석한다.</p>
+    <div class="s" data-s="1"><p style="margin-top:16px">물체에는 스프링의 복원력과 댐퍼의 저항력이 작용한다. 뉴턴의 운동 제2법칙에 따라 두 힘의 합은 질량과 가속도의 곱과 같다. 이를 정리하면 다음 운동방정식을 얻는다.</p>
+    <span class="tex d eqrow m" data-t="-kx-c\dot{x}=m\ddot{x}"></span></div>
+    <div class="s" data-s="2"><span class="tex d eqrow" style="margin-top:6px" data-t="m\ddot{x}+c\dot{x}+kx=0"></span>
+    <div class="leg"><span class="tex" data-t="m\ddot{x}"></span><span>질량과 가속도로 정해지는 관성항</span><span class="tex" data-t="c\dot{x}"></span><span>댐퍼의 저항력에 해당하는 항</span><span class="tex" data-t="kx"></span><span>스프링의 복원력에 해당하는 항</span></div></div>
+  </div>
+  <div class="val" style="position:absolute;left:120px;bottom:84px">m=<b>250 kg</b> &nbsp; k=<b>16 kN/m</b> &nbsp; c=<b>1000 N·s/m</b> &nbsp; x₀=<b>0.1 m</b> &nbsp; v₀=<b>0 m/s</b></div>
+</section>
+
+<!-- 05 감쇠 진동 -->
+<section class="ov" id="u5" data-steps="4">
+  <div class="scrim" style="background:linear-gradient(270deg,rgba(2,6,11,.55) 0%,rgba(2,6,11,0) 50%),linear-gradient(90deg,rgba(2,6,11,.7) 0%,rgba(2,6,11,0) 50%)"></div>
+  <div class="kick" style="left:120px;top:96px">05<i>/</i>설명할 내용</div>
+  <h2 class="ttl" style="left:120px;top:140px">출렁이며<br><em>잦아드는 움직임</em></h2>
+  <p class="txt" style="left:120px;top:372px;width:820px;font-size:24px;line-height:1.55">앞에서 세운 운동방정식을 풀면 변위가 시간에 따라 어떻게 변하는지 나타낼 수 있다. 감쇠가 부족하여 진동이 생기는 경우를 부족감쇠라 하며, 이때 변위는 아래 형태이다.</p>
+  <div class="glass" style="left:120px;top:520px;width:820px">
+    <div class="cap">식으로 쓰면<b>출렁이는 경우 ζ&lt;1</b></div>
+    <span class="tex d eqrow" data-t="x(t)=A\,{\color{#ffb454}e^{-\lambda t}}\,{\color{#2ee6d2}\cos(\omega_d t+\phi)}"></span>
+    <div class="leg c2" style="margin-top:10px"><span class="tex" data-t="A"></span><span>진동의 초기 진폭</span><span class="tex" data-t="\lambda"></span><span>진폭이 줄어드는 정도</span><span class="tex" data-t="\omega_d"></span><span>감쇠된 진동의 각진동수</span><span class="tex" data-t="\phi"></span><span>초기 위상</span></div>
+  </div>
+  <div class="glass" style="left:1000px;top:110px;width:800px;padding:22px 26px 20px">
+    <div class="cap">Fig. 05<b id="p5cap">x(t) · 변위</b></div>
+    <canvas class="pl" id="p5" data-w="748" data-h="330"></canvas>
+    <p id="p5txt" style="font-size:27px;margin-top:10px;min-height:44px;line-height:1.5"></p>
+  </div>
+  <div class="glass s am" data-s="4" style="left:1000px;top:640px;width:800px;padding:24px 30px">
+    <div class="cap">감쇠비<b>damping ratio</b></div>
+    <span class="tex d eqrow m" data-t="\zeta=\dfrac{c}{2\sqrt{mk}}"></span>
+    <div class="leg" style="grid-template-columns:auto 1fr;gap:8px 20px;font-size:26px"><span class="tex" data-t="\zeta<1"></span><span><b style="color:var(--cy)">부족감쇠</b> 진동하면서 점차 안정된다</span><span class="tex" data-t="\zeta=1"></span><span><b style="color:#fff">임계감쇠</b> 진동 없이 평형 상태로 가장 빠르게 돌아간다</span><span class="tex" data-t="\zeta>1"></span><span><b style="color:var(--am)">과도감쇠</b> 진동은 없지만 복귀에 더 오래 걸린다</span></div>
+  </div>
+  <div class="val" style="position:absolute;left:120px;bottom:84px">A=<b>0.103 m</b> &nbsp; λ=<b>2.00 s⁻¹</b> &nbsp; ω<sub>d</sub>=<b>7.75 rad/s</b> &nbsp; φ=<b>−0.253 rad</b> &nbsp; ζ=<b>0.25</b></div>
+</section>
+
+<!-- 06 미분 -->
+<section class="ov" id="u6" data-steps="3">
+  <div class="scrim" style="background:linear-gradient(270deg,rgba(2,6,11,.55) 0%,rgba(2,6,11,0) 50%),linear-gradient(90deg,rgba(2,6,11,.7) 0%,rgba(2,6,11,0) 55%)"></div>
+  <div class="kick" style="left:120px;top:96px">06<i>/</i>설명할 내용</div>
+  <h2 class="ttl" style="left:120px;top:140px">속도와<br><em>가속도</em></h2>
+  <div class="glass" style="left:120px;top:370px;width:820px;padding:24px 32px">
+    <div class="cap">변위 → 속도 → 가속도<b>쉽게: 속도계로 읽는다</b></div>
+    <span class="tex d eqrow m" data-t="v(t)=\dfrac{dx}{dt}\qquad a(t)=\dfrac{d^2x}{dt^2}"></span>
+    <div class="s" data-s="2"><p style="font-size:27px">변위 함수만으로는 물체가 얼마나 빠르게 움직이는지 알 수 없어, 시간에 따라 미분해 속도와 가속도를 구한다. 변위 함수는 지수함수와 삼각함수의 곱이므로 곱의 미분법을 이용한다.</p>
+    <span class="tex d eqrow sm" data-t="v(t)=-Ae^{-\lambda t}\left[\lambda\cos(\omega_d t+\phi)+\omega_d\sin(\omega_d t+\phi)\right]"></span></div>
+    <div class="s" data-s="3"><span class="tex d eqrow sm" data-t="a(t)=Ae^{-\lambda t}\left[(\lambda^2-\omega_d^2)\cos(\omega_d t+\phi)+2\lambda\omega_d\sin(\omega_d t+\phi)\right]"></span></div>
+  </div>
+  <div class="glass am s" data-s="3" style="left:120px;top:850px;width:820px;padding:16px 32px"><p style="font-size:26px">변위의 변화율이 속도이고 속도의 변화율이 가속도이므로, 가속도는 움직임이 얼마나 빠르게 변하는지를 나타낸다. 초기 변위 0.1 m, 초기 속도 0인 조건에서 초기 가속도의 크기는 <span class="am">t=0</span>에서 <span class="am">6.4 m/s²</span>이다.</p></div>
+  <div class="glass" style="left:1000px;top:90px;width:800px;padding:18px 24px 14px"><div class="cap" style="margin-bottom:6px">Fig. 06<b>x · v · a — 같은 시간축</b></div>
+    <canvas class="pl" id="p6a" data-w="752" data-h="236"></canvas>
+    <canvas class="pl s" data-s="2" id="p6b" data-w="752" data-h="236"></canvas>
+    <canvas class="pl s" data-s="3" id="p6c" data-w="752" data-h="236"></canvas></div>
+</section>
+
+<!-- 07 소산 동력 -->
+<section class="ov" id="u7" data-steps="3">
+  <div class="scrim" style="background:linear-gradient(270deg,rgba(2,6,11,.82) 0%,rgba(2,6,11,.4) 40%,rgba(2,6,11,0) 62%)"></div>
+  <div class="kick" style="left:120px;top:96px">07<i>/</i>설명할 내용</div>
+  <h2 class="ttl" style="left:120px;top:140px">열로 전환되는<br><em>에너지의 순간적인 양</em></h2>
+  <div class="glass am" style="left:1070px;top:110px;width:730px">
+    <div class="cap">쉽게: 빨리 움직일수록 열이 많이 난다</div>
+    <p>댐퍼는 움직임을 억제하는 과정에서 운동에너지를 열에너지로 바꾼다. 이때 에너지가 사라지는 빠르기를 동력으로 나타낼 수 있다. 댐퍼가 가하는 저항력의 크기는 <span class="tex" data-t="c\dot{x}"></span>이고 물체의 속도는 <span class="tex" data-t="\dot{x}"></span>이므로, 순간 소산 동력은 다음과 같다.</p>
+    <div class="s" data-s="1"><span class="tex d eqrow" data-t="P(t)={\color{#ffb454}c\,\dot{x}(t)^{2}}"></span><p style="font-size:27px">속도의 제곱에 비례하므로 감쇠계수가 일정할 때 속도가 두 배가 되면 순간 소산 동력은 네 배가 된다.</p></div>
+  </div>
+  <div class="glass am s" data-s="2" style="left:1070px;top:620px;width:730px;padding:18px 26px 14px"><div class="cap" style="margin-bottom:4px">P(t)<b>단위 W</b></div><canvas class="pl" id="p7" data-w="678" data-h="250"></canvas></div>
+  <div class="glass s" data-s="3" style="left:120px;top:760px;width:800px;padding:22px 32px"><p style="font-size:29px">다만 순간 동력만으로는 일정 시간 동안 소산된 전체 에너지를 알 수 없다. 전체 에너지를 구하려면 순간 동력을 시간에 따라 누적해야 하며, 이때 <span class="cy">적분</span>을 활용한다.</p></div>
+</section>
+
+<!-- 08 정적분 -->
+<section class="ov" id="u8" data-steps="3">
+  <div class="scrim" style="background:linear-gradient(270deg,rgba(2,6,11,.5) 0%,rgba(2,6,11,0) 50%),linear-gradient(90deg,rgba(2,6,11,.78) 0%,rgba(2,6,11,.2) 55%)"></div>
+  <div class="kick" style="left:120px;top:96px">08<i>/</i>설명할 내용</div>
+  <h2 class="ttl" style="left:120px;top:140px">정적분과<br><em>누적 에너지</em></h2>
+  <div class="glass" style="left:120px;top:340px;width:840px;padding:24px 32px">
+    <div class="cap">E = ∫ P dt</div>
+    <span class="tex d eqrow" data-t="E=\int_0^T c\,\dot{x}(t)^2\,dt"></span>
+    <p class="s" data-s="0" data-e="1" style="font-size:27px">순간 소산 동력을 시간에 따라 누적하면 댐퍼가 일정 시간 동안 소산한 에너지를 구할 수 있다. 정적분은 짧은 시간 동안 생긴 에너지를 계속 더해 전체 에너지를 구하는 과정이며, 컴퓨터에서는 시간 간격을 작게 나누어 근사한다.</p>
+    <div class="val s" data-s="0" data-e="1" style="margin-top:8px">Σ P·Δt = <b id="e8sum">0.0</b> J &nbsp; (Δt = 0.1 s)</div>
+    <div class="s" data-s="2"><p style="font-size:27px;margin-top:12px">처음 스프링에 저장된 에너지는 80 J이다. 진동이 완전히 사라질 때까지 시간이 충분히 지나면 이 에너지가 모두 댐퍼를 통해 소산된다.</p></div>
+  </div>
+  <div class="glass am s" data-s="2" style="left:120px;top:880px;width:840px;padding:16px 32px"><span class="tex" style="font-size:29px" data-t="T\to\infty:\quad E=\tfrac12 kx_0^2=\tfrac12(16000)(0.1)^2={\color{#ffb454}80\ \mathrm{J}}"></span></div>
+  <div class="glass" style="left:1010px;top:90px;width:790px;padding:18px 24px 12px"><div class="cap" style="margin-bottom:4px">P(t)<b>순간 소산 동력 [W]</b></div><canvas class="pl" id="p8a" data-w="742" data-h="230"></canvas></div>
+  <div class="glass am" style="left:1010px;top:425px;width:790px;padding:18px 24px 14px"><div class="cap" style="margin-bottom:4px">E(t)<b>누적 소산 에너지 [J]</b></div><canvas class="pl" id="p8b" data-w="742" data-h="230"></canvas>
+    <div class="val s" data-s="3" style="margin-top:6px;font-size:19px;letter-spacing:0;white-space:nowrap">E(1 s) &nbsp; c=400 → <b id="e8c1">-</b> J &nbsp; c=1000 → <b id="e8c2">-</b> J &nbsp; c=4000 → <b id="e8c3">-</b> J</div></div>
+  <div class="glass s" data-s="3" style="left:1010px;top:892px;width:790px;padding:12px 28px;z-index:3;background:linear-gradient(180deg,rgba(9,22,34,.94),rgba(4,12,20,.9))"><p style="font-size:27px">따라서 감쇠계수는 최종적으로 소산되는 에너지의 총량보다는 에너지가 소산되는 속도에 영향을 준다.</p></div>
+</section>
+
+<!-- 09 쿼터카 -->
+<section class="ov" id="u9" data-steps="3">
+  <div class="scrim" style="background:linear-gradient(270deg,rgba(2,6,11,.82) 0%,rgba(2,6,11,.45) 40%,rgba(2,6,11,0) 62%)"></div>
+  <div class="kick" style="left:120px;top:96px">09<i>/</i>설명할 내용</div>
+  <h2 class="ttl" style="left:120px;top:140px">바퀴까지 고려한<br><em>2자유도 모델</em></h2>
+  <div class="glass s" data-s="1" style="left:1010px;top:90px;width:790px;padding:26px 34px">
+    <div class="cap">2자유도<b>쉽게 보기</b></div>
+    <p style="font-size:28px">앞의 1자유도 모델은 하나의 질량이 스프링과 댐퍼에 연결된 단순한 구조였다. 실제 자동차에서는 차체와 바퀴가 서로 다르게 움직인다. 바퀴는 타이어를 통해 노면의 굴곡을 전달받고, 차체는 스프링과 댐퍼를 거쳐 영향을 받는다.</p>
+  </div>
+  <div class="glass s" data-s="2" style="left:1010px;top:290px;width:790px;padding:22px 34px">
+    <span class="tex d eqrow sm" data-t="m_s\ddot{x}_s+c_s(\dot{x}_s-\dot{x}_u)+k_s(x_s-x_u)=0"></span>
+    <span class="tex d eqrow sm" data-t="m_u\ddot{x}_u+c_s(\dot{x}_u-\dot{x}_s)+k_s(x_u-x_s)+k_t(x_u-y)=0"></span>
+    <div class="leg c2" style="font-size:22px;margin-top:8px"><span class="tex" data-t="m_s"></span><span>차체의 질량</span><span class="tex" data-t="m_u"></span><span>바퀴(현가되지 않은 부분)의 질량</span><span class="tex" data-t="k_s,\,c_s"></span><span>서스펜션의 스프링 강성·감쇠계수</span><span class="tex" data-t="k_t"></span><span>타이어의 강성</span><span class="tex" data-t="x_s,\,x_u"></span><span>차체·바퀴의 변위</span><span class="tex" data-t="y(t)"></span><span>시간에 따른 도로의 높이</span></div>
+  </div>
+  <div class="glass am s" data-s="3" style="left:1010px;top:700px;width:790px;padding:20px 34px"><div class="cap" style="margin-bottom:6px">Fig. 09<b>y · x<sub>u</sub> · x<sub>s</sub> [mm]</b></div><canvas class="pl" id="p9" data-w="722" data-h="190"></canvas>
+    <p style="font-size:23px;line-height:1.45;margin-top:6px;color:#b8cedb">앞에서 구한 지수함수와 삼각함수의 해는 도로 입력이 없는 1자유도 자유진동의 결과이다. 실제 주행은 도로 높이가 시간에 따라 변하는 입력이 작용하므로 위의 2자유도 운동방정식으로 계산한다.</p></div>
+  <div class="val" style="position:absolute;left:120px;bottom:84px">m<sub>s</sub>=<b>250</b> m<sub>u</sub>=<b>40 kg</b> &nbsp; k<sub>s</sub>=<b>16</b> k<sub>t</sub>=<b>160 kN/m</b> &nbsp; c<sub>s</sub>=<b>1000 N·s/m</b></div>
+</section>
+
+<!-- 10 2자유도 에너지 -->
+<section class="ov" id="u10" data-steps="2">
+  <div class="scrim" style="background:linear-gradient(270deg,rgba(2,6,11,.82) 0%,rgba(2,6,11,.4) 40%,rgba(2,6,11,0) 62%)"></div>
+  <div class="kick" style="left:120px;top:96px">10<i>/</i>설명할 내용</div>
+  <h2 class="ttl" style="left:120px;top:140px">상대속도와<br><em>누적 에너지</em></h2>
+  <div class="glass am" style="left:1060px;top:70px;width:740px;padding:20px 32px">
+    <p style="font-size:26px;line-height:1.5">2자유도 모델에서는 차체와 바퀴가 모두 움직이므로 두 부분의 상대적인 움직임을 고려해야 한다. 댐퍼는 차체와 바퀴 사이에 있으므로, 변형 속도는 속도 차이인 상대속도 <span class="tex" data-t="v_{rel}=\dot{x}_s-\dot{x}_u"></span>로 나타낼 수 있다. 따라서 순간 소산 동력과 누적 에너지는 다음과 같다.</p>
+    <span class="tex d eqrow sm" data-t="P(t)=c_s\,(\dot{x}_s-\dot{x}_u)^2"></span>
+    <div class="s" data-s="2"><span class="tex d eqrow sm" data-t="E=\int_0^T c_s(\dot{x}_s-\dot{x}_u)^2\,dt"></span></div>
+  </div>
+  <div class="glass" style="left:1060px;top:420px;width:740px;padding:16px 24px 12px"><div class="cap" style="margin-bottom:2px">v<sub>rel</sub><b>m/s</b></div><canvas class="pl" id="p10a" data-w="692" data-h="150"></canvas>
+    <div class="cap" style="margin:6px 0 2px">P(t)<b>W</b></div><canvas class="pl" id="p10b" data-w="692" data-h="150"></canvas>
+    <div class="s" data-s="2"><div class="cap" style="margin:6px 0 2px;color:var(--am)">E(t)<b>J</b></div><canvas class="pl" id="p10c" data-w="692" data-h="150"></canvas></div></div>
+  <div class="glass am" style="left:120px;top:690px;width:760px;padding:22px 32px"><div class="cap">Live readout</div>
+    <div class="bar3" style="grid-template-columns:230px 1fr 1fr"><span>상대속도 v<sub>rel</sub></span><b id="r10a" style="text-align:left;font-size:30px">0.000 m/s</b><span></span>
+    <span>순간 소산 동력 P</span><b id="r10b" style="text-align:left;font-size:30px">0 W</b><span></span>
+    <span>누적 소산 에너지 E</span><b id="r10c" style="text-align:left;font-size:30px;color:var(--am)">0.0 J</b><span></span></div></div>
+</section>
+
+<!-- 11 감쇠계수 비교 -->
+<section class="ov" id="u11" data-steps="3">
+  <div class="scrim" style="background:linear-gradient(0deg,rgba(2,6,11,.78) 0%,rgba(2,6,11,0) 46%),linear-gradient(180deg,rgba(2,6,11,.6) 0%,rgba(2,6,11,0) 26%)"></div>
+  <div class="kick" style="left:120px;top:96px">11<i>/</i>예제</div>
+  <h2 class="ttl" style="left:120px;top:136px;font-size:60px">감쇠계수에 따른<br><em>자동차의 움직임 비교</em></h2>
+  <div class="glass am" style="right:120px;top:100px;width:620px;padding:20px 30px"><div class="cap" style="margin-bottom:6px">가운데 자동차의 감쇠계수 c<b id="c11z">ζ = 0.45</b></div>
+    <div style="display:flex;align-items:center;gap:18px"><input type="range" id="c11" min="200" max="8000" step="100" value="1800"><span class="mono" style="font-size:26px;white-space:nowrap" id="c11v">1800</span></div></div>
+  <div class="glass s" data-s="1" style="left:120px;top:690px;width:760px;padding:16px 22px 10px"><div class="cap" style="margin-bottom:2px">차체 변위 x<sub>s</sub>(t)<b>mm</b></div><canvas class="pl" id="p11" data-w="716" data-h="240"></canvas></div>
+  <div class="glass s" data-s="2" style="left:920px;top:690px;width:880px;padding:20px 30px;display:flex;gap:30px">
+    <div class="mcol"><h4>① 감쇠 작음<span>c = 400 N·s/m</span></h4><div class="bar3" style="grid-template-columns:1fr 70px;gap:4px 10px"><div class="tr"><i id="m0a"></i></div><b id="n0a"></b><div class="tr"><i id="m0b"></i></div><b id="n0b"></b><div class="tr"><i id="m0c"></i></div><b id="n0c"></b></div></div>
+    <div class="mcol"><h4 style="color:var(--am)">② 조절 가능<span id="mname">c = 1800 N·s/m</span></h4><div class="bar3" style="grid-template-columns:1fr 70px;gap:4px 10px"><div class="tr"><i class="am" id="m1a"></i></div><b id="n1a"></b><div class="tr"><i class="am" id="m1b"></i></div><b id="n1b"></b><div class="tr"><i class="am" id="m1c"></i></div><b id="n1c"></b></div></div>
+    <div class="mcol"><h4>③ 감쇠 큼<span>c = 6000 N·s/m</span></h4><div class="bar3" style="grid-template-columns:1fr 70px;gap:4px 10px"><div class="tr"><i id="m2a"></i></div><b id="n2a"></b><div class="tr"><i id="m2b"></i></div><b id="n2b"></b><div class="tr"><i id="m2c"></i></div><b id="n2c"></b></div></div>
+    <div style="width:210px;font-size:22px;line-height:1.72;color:var(--mute);padding-top:60px">승차감<br><span style="font-size:18px">차체 가속도 실효값 [m/s²]</span><br>타이어 접지<br><span style="font-size:18px">타이어 변형 실효값 [mm]</span><br>움직이는 거리<br><span style="font-size:18px">서스펜션 움직임 실효값 [mm]</span></div>
+  </div>
+  <div class="glass s" data-s="3" style="left:120px;top:330px;width:760px;padding:20px 32px;background:linear-gradient(180deg,rgba(9,22,34,.9),rgba(4,12,20,.86))"><p style="font-size:24px;line-height:1.55">같은 도로 입력과 질량, 스프링 강성에서 감쇠계수만 바꾸어 비교했다. 감쇠계수가 작으면 진동이 오래 지속될 수 있고, 너무 크면 차체와 바퀴 사이의 상대적인 움직임이 제한되어 차체 가속도나 타이어 접지 상태에 불리할 수 있다. 따라서 감쇠계수가 크다고 항상 성능이 좋아지는 것은 아니며, 승차감과 타이어 접지 상태, 서스펜션의 움직임을 함께 고려해 적절한 값을 정해야 한다.</p></div>
+</section>
+
+<!-- 12 활용 -->
+<section class="ov" id="u12" data-steps="4">
+  <div class="scrim" style="background:linear-gradient(270deg,rgba(2,6,11,.82) 0%,rgba(2,6,11,.45) 44%,rgba(2,6,11,0) 66%)"></div>
+  <div class="kick" style="left:120px;top:96px">12<i>/</i>활용</div>
+  <h2 class="ttl" style="left:120px;top:140px">기계공학에서의<br><em>활용</em></h2>
+  <div class="glass" style="left:990px;top:130px;width:810px;padding:36px 40px"><div class="app4">
+    <div class="c s" data-s="1"><svg viewBox="0 0 84 84"><circle cx="42" cy="62" r="14"/><path d="M42 48V40l-8-4 16-5-16-5 16-5-8-4V8"/><path d="M26 76h32"/></svg><span class="tx">SUSPENSION</span><h4>자동차 서스펜션 설계</h4><p>차체의 가속도를 분석하여 승차감을 평가하고, 이를 바탕으로 스프링과 댐퍼의 적절한 값을 결정한다.</p></div>
+    <div class="c s" data-s="2"><svg viewBox="0 0 84 84"><path d="M6 56c4-14 14-18 26-20l12-10c8-2 18 0 24 8 6 2 10 6 10 14v8H6z"/><circle cx="24" cy="62" r="8"/><circle cx="62" cy="62" r="8"/></svg><span class="tx">RACING CAR</span><h4>레이싱카의 차체 안정성 제어</h4><p>주행 상황에 따라 감쇠력을 조절하여 차체의 움직임과 타이어의 접지 상태를 관리한다.</p></div>
+    <div class="c s" data-s="3"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="14"/><circle cx="42" cy="42" r="5"/><path d="M42 14v10M42 60v10M14 42h10M60 42h10M22 22l7 7M55 55l7 7M62 22l-7 7M29 55l-7 7"/></svg><span class="tx">INDUSTRIAL MACHINE</span><h4>산업용 기계의 진동 억제</h4><p>기계에서 발생하는 진동을 댐퍼가 얼마나 소산하는지 계산하여 장치의 안정성과 열에 대한 설계 조건을 분석한다.</p></div>
+    <div class="c s" data-s="4"><svg viewBox="0 0 84 84"><rect x="12" y="20" width="60" height="10"/><path d="M24 30v8l-4 3 8 5-8 5 8 5-4 3v8M60 30v8l-4 3 8 5-8 5 8 5-4 3v8"/><path d="M8 72h68"/></svg><span class="tx">PRECISION</span><h4>정밀기기의 진동 절연</h4><p>진동이 시간에 따라 감소하는 정도를 분석하여 외부 진동이 정밀기기에 미치는 영향을 줄인다.</p></div>
+  </div></div>
+</section>
+
+<!-- 13 결론 -->
+<section class="ov" id="u13" data-steps="1">
+  <div class="scrim" style="background:linear-gradient(0deg,rgba(2,6,11,.85) 0%,rgba(2,6,11,.55) 50%,rgba(2,6,11,0) 82%)"></div>
+  <div class="grp">
+    <div class="kick" style="left:124px;bottom:790px">13<i>/</i>마무리</div>
+    <h2 class="big"><em>알게 된 점</em></h2>
+    <div class="pp"><p>이번 탐구를 통해 자동차 서스펜션의 진동을 지수함수와 삼각함수로 표현할 수 있다는 것을 알게 되었다. 또 변위 함수를 미분하면 속도와 가속도를 구할 수 있고, 댐퍼가 소산하는 에너지는 순간 동력을 정적분하여 계산할 수 있다는 점을 이해했다. 특히 처음 스프링에 저장된 에너지가 시간이 지나면서 댐퍼를 통해 열에너지로 바뀐다는 점이 인상 깊었다.</p><p>또한 감쇠계수가 크다고 해서 항상 서스펜션의 성능이 좋아지는 것은 아니라는 사실도 알게 되었다. 감쇠가 너무 작으면 진동이 오래 지속되고, 너무 크면 차체와 바퀴의 움직임에 영향을 주어 승차감이나 타이어 접지 상태가 나빠질 수 있다. 따라서 실제 서스펜션을 설계할 때는 여러 요소를 함께 고려해야 한다.</p><p>이번 탐구를 통해 학교에서 배운 미적분이 단순한 계산에 그치지 않고 실제 기계의 운동과 에너지를 분석하는 데 활용된다는 것을 확인했다. 수학적 모델을 세우고 이를 시뮬레이션으로 구현하는 과정에서, 기계공학에서 수학이 중요한 역할을 한다는 점도 알 수 있었다.</p></div>
+  </div>
+  <div class="end"><h2>감사합니다</h2><p>20608 박준서</p></div>
+</section>
+
+<div class="tag" id="tg1"><span>스프링 <b>k</b></span></div>
+<div class="tag am" id="tg2"><span>댐퍼 <b>c</b></span></div>
+<div class="tag" id="tg3"><span>차체</span></div>
+<div class="tag" id="tg4"><span>바퀴</span></div>
+<div class="tag big" id="tg5"><span>m</span></div>
+<div class="tag big" id="tg6"><span>k</span></div>
+<div class="tag big am" id="tg7"><span>c</span></div>
+<div class="tag big" id="tg8"><span>x(t)</span></div>
+<div class="tag" id="tg9"><span>m<sub>s</sub></span></div>
+<div class="tag" id="tg10"><span>m<sub>u</sub></span></div>
+<div class="tag" id="tg11"><span>k<sub>t</sub></span></div>
+<div class="tag am" id="tg12"><span>y(t) 도로</span></div>
+<div class="tag" id="tg13"><span>① c=400</span></div>
+<div class="tag am" id="tg14"><span id="tg14t">② 조절</span></div>
+<div class="tag" id="tg15"><span>③ c=6000</span></div>
+<div class="tag" id="tg16"><span>F<sub>s</sub></span></div>
+<div class="tag am" id="tg17"><span>F<sub>d</sub></span></div>
+<div class="tag" id="tg18"><span>v</span></div>
+<div class="tag am" id="tg19"><span>a</span></div>
+<div class="tag am" id="tg20"><span id="tg20t">P = 0 W</span></div>
+
+<div id="hud"><div class="tl">SUSPENSION DYNAMICS / CALCULUS II</div><div class="tr"><b id="pgc">01</b> / 13</div><div id="slow">SLOW MOTION ×<span id="slowv">0.5</span></div><div id="ticks"></div></div>
+<div id="gate"><div class="ld" id="ldmsg"></div></div>
+</div>
+<div id="ctrl2"><button id="bfs" title="전체화면 (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button id="bsn" title="효과음 (M)"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9c1.5 1.5 1.5 4.500 0 6M18.500 6.500c3 3 3 8 0 11"/></svg></button></div>
+<div id="ctrl"><button id="bpv" title="이전">◀</button><button id="bnx" title="다음">▶</button></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/GammaCorrectionShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script>
+/* ===== 물리·수학 엔진 (브라우저·노드 공용) ===== */
+const PH = (function () {
+  const PER = 80;                       // 도로 주기 [m]
+  const P = { ms: 250, mu: 40, ks: 16000, kt: 160000, c: 1000, L: 2.7 };
+  const BUMPS = [[14, 0.12, 3.2], [31, 0.085, 1.5], [35.5, 0.085, 1.5], [52, 0.12, 3.6], [66, -0.07, 1.6]];
+  const ROUGH = [];
+  (function () {
+    let seed = 11;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let n = 4; n <= 64; n++) {
+      const lam = PER / n;
+      ROUGH.push([2 * Math.PI * n / PER, 0.0035 * (lam / 10) * (0.5 + rnd()), rnd() * 6.2832]);
+    }
+  })();
+  function bump(s, c0, H, W) {
+    let d = ((s - c0) % PER + PER) % PER; if (d > PER / 2) d -= PER;
+    const u = Math.abs(d) / (W / 2);
+    return u >= 1 ? 0 : H * 0.5 * (1 + Math.cos(Math.PI * u));
+  }
+  function road(s) {
+    let h = 0;
+    for (let i = 0; i < BUMPS.length; i++) h += bump(s, BUMPS[i][0], BUMPS[i][1], BUMPS[i][2]);
+    for (let i = 0; i < ROUGH.length; i++) h += ROUGH[i][1] * Math.sin(ROUGH[i][0] * s + ROUGH[i][2]);
+    return h;
+  }
+
+  /* ---- 1자유도: m x'' + c x' + k x = 0 ---- */
+  class SDOF {
+    constructor(o) { Object.assign(this, { m: 250, k: 16000, c: 1000, x0: 0.1, v0: 0 }, o || {}); this.reset(); }
+    reset() { this.t = 0; this.x = this.x0; this.v = this.v0; this.E = 0; this.a = this.acc(this.x, this.v); this.P = this.c * this.v * this.v; }
+    acc(x, v) { return -(this.c * v + this.k * x) / this.m; }
+    step(dt) {
+      const m = this.m, c = this.c, k = this.k;
+      const f = (x, v) => [v, -(c * v + k * x) / m, c * v * v];
+      const a = f(this.x, this.v);
+      const b = f(this.x + 0.5 * dt * a[0], this.v + 0.5 * dt * a[1]);
+      const cc = f(this.x + 0.5 * dt * b[0], this.v + 0.5 * dt * b[1]);
+      const d = f(this.x + dt * cc[0], this.v + dt * cc[1]);
+      this.x += dt / 6 * (a[0] + 2 * b[0] + 2 * cc[0] + d[0]);
+      this.v += dt / 6 * (a[1] + 2 * b[1] + 2 * cc[1] + d[1]);
+      this.E += dt / 6 * (a[2] + 2 * b[2] + 2 * cc[2] + d[2]);
+      this.t += dt; this.a = this.acc(this.x, this.v); this.P = c * this.v * this.v;
+    }
+    get wn() { return Math.sqrt(this.k / this.m); }
+    get zeta() { return this.c / (2 * Math.sqrt(this.m * this.k)); }
+  }
+  // 부족감쇠 해석해 (v0=0)
+  function sdofParams(m, k, c, x0) {
+    const wn = Math.sqrt(k / m), z = c / (2 * Math.sqrt(m * k)), lam = z * wn;
+    const wd = wn * Math.sqrt(Math.max(1e-12, 1 - z * z));
+    const A = x0 * wn / wd, phi = -Math.atan(lam / wd);
+    return { wn, z, lam, wd, A, phi };
+  }
+  function xUnder(p, t) { return p.A * Math.exp(-p.lam * t) * Math.cos(p.wd * t + p.phi); }
+  function vUnder(p, t) { return -p.A * Math.exp(-p.lam * t) * (p.lam * Math.cos(p.wd * t + p.phi) + p.wd * Math.sin(p.wd * t + p.phi)); }
+  function aUnder(p, t) { return p.A * Math.exp(-p.lam * t) * ((p.lam * p.lam - p.wd * p.wd) * Math.cos(p.wd * t + p.phi) + 2 * p.lam * p.wd * Math.sin(p.wd * t + p.phi)); }
+  // 임의의 ζ에 대한 x(t) (v0=0)
+  function xAny(wn, z, x0, t) {
+    if (Math.abs(z - 1) < 1e-6) return x0 * (1 + wn * t) * Math.exp(-wn * t);
+    if (z < 1) { const lam = z * wn, wd = wn * Math.sqrt(1 - z * z); return x0 * Math.exp(-lam * t) * (Math.cos(wd * t) + lam / wd * Math.sin(wd * t)); }
+    const r = Math.sqrt(z * z - 1), s1 = -wn * (z - r), s2 = -wn * (z + r);
+    return x0 / (s2 - s1) * (s2 * Math.exp(s1 * t) - s1 * Math.exp(s2 * t));
+  }
+  // 부족감쇠 소산 에너지의 닫힌 식 E(T)
+  function EClosed(m, k, c, x0, T) {
+    const p = sdofParams(m, k, c, x0), a = 2 * p.lam, b = 2 * p.wd;
+    const K = c * x0 * x0 * Math.pow(p.wn, 4) / (p.wd * p.wd);
+    const e = Math.exp(-a * T);
+    const i1 = (1 - e) / a;
+    const i2 = (a - e * (a * Math.cos(b * T) - b * Math.sin(b * T))) / (a * a + b * b);
+    return 0.5 * K * (i1 - i2);
+  }
+
+  /* ---- 2자유도 쿼터카 ---- */
+  class QC {
+    constructor(c) { this.c = c === undefined ? P.c : c; this.reset(0); }
+    reset(sRoad) {
+      this.xs = 0; this.xu = 0; this.vs = 0; this.vu = 0; this.E = 0; this.t = 0;
+      this.y = road(sRoad); this.xu = this.y; this.derive(this.y);
+    }
+    derive(y) {
+      const rel = this.xs - this.xu, vr = this.vs - this.vu;
+      const F = P.ks * rel + this.c * vr;
+      this.as = -F / P.ms; this.au = (F - P.kt * (this.xu - y)) / P.mu;
+      this.vrel = vr; this.P = this.c * vr * vr; this.y = y;
+    }
+    step(dt, sRoad, v) {
+      const c = this.c, ms = P.ms, mu = P.mu, ks = P.ks, kt = P.kt;
+      const f = (s, y) => {
+        const rel = s[0] - s[1], vr = s[2] - s[3], F = ks * rel + c * vr;
+        return [s[2], s[3], -F / ms, (F - kt * (s[1] - y)) / mu, c * vr * vr];
+      };
+      const y0 = road(sRoad), y1 = road(sRoad + 0.5 * v * dt), y2 = road(sRoad + v * dt);
+      const s0 = [this.xs, this.xu, this.vs, this.vu, 0];
+      const k1 = f(s0, y0);
+      const k2 = f(s0.map((q, i) => q + 0.5 * dt * k1[i]), y1);
+      const k3 = f(s0.map((q, i) => q + 0.5 * dt * k2[i]), y1);
+      const k4 = f(s0.map((q, i) => q + dt * k3[i]), y2);
+      const n = s0.map((q, i) => q + dt / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]));
+      this.xs = n[0]; this.xu = n[1]; this.vs = n[2]; this.vu = n[3]; this.E += n[4];
+      this.t += dt; this.derive(y2);
+    }
+  }
+  return { P, PER, BUMPS, road, SDOF, QC, sdofParams, xUnder, vUnder, aUnder, xAny, EClosed };
+})();
+
+
+/* ===== 2D 그래프 (Canvas) ===== */
+const APP = { px: 1 };           // 캔버스 해상도 배율 (스테이지 px당 실제 px)
+const GC = { cy: '#2ee6d2', am: '#ffb454', ink: '#e8f3f9', mute: 'rgba(139,165,184,.9)', grid: 'rgba(120,200,230,.13)', ax: 'rgba(160,210,230,.5)' };
+function niceStep(range, n) {
+  const raw = range / n, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+  return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p;
+}
+class Plot {
+  constructor(id, o) {
+    this.cv = document.getElementById(id); this.id = id;
+    this.o = Object.assign({ xmin: 0, xmax: 6, ymin: -1, ymax: 1, l: 62, r: 12, t: 10, b: 30, fx: v => v, fy: v => v, xn: 6, yn: 4, xlab: '' }, o);
+    this.W = +this.cv.dataset.w; this.H = +this.cv.dataset.h; this.fit();
+  }
+  fit() {
+    const r = APP.px; this.cv.width = Math.round(this.W * r); this.cv.height = Math.round(this.H * r);
+    this.cv.style.height = (this.cv.clientWidth ? this.cv.clientWidth * this.H / this.W : this.H) + 'px';
+    this.cv.style.aspectRatio = this.W + '/' + this.H; this.cv.style.height = 'auto';
+    this.ctx = this.cv.getContext('2d'); this.ctx.setTransform(r, 0, 0, r, 0, 0);
+  }
+  X(v) { const o = this.o; return o.l + (v - o.xmin) / (o.xmax - o.xmin) * (this.W - o.l - o.r); }
+  Y(v) { const o = this.o; return this.H - o.b - (v - o.ymin) / (o.ymax - o.ymin) * (this.H - o.t - o.b); }
+  begin() {
+    const c = this.ctx, o = this.o; c.clearRect(0, 0, this.W, this.H);
+    c.font = '500 16px "IBM Plex Mono","Noto Sans KR",monospace'; c.textBaseline = 'middle';
+    const sx = niceStep(o.xmax - o.xmin, o.xn), sy = niceStep(o.ymax - o.ymin, o.yn);
+    c.lineWidth = 1; c.strokeStyle = GC.grid; c.fillStyle = GC.mute; c.textAlign = 'right';
+    for (let v = Math.ceil(o.ymin / sy - 1e-9) * sy; v <= o.ymax + 1e-9; v += sy) {
+      const y = this.Y(v); c.beginPath(); c.moveTo(o.l, y); c.lineTo(this.W - o.r, y); c.stroke();
+      c.fillText(o.fy(+v.toFixed(6)), o.l - 8, y);
+    }
+    c.textAlign = 'center';
+    for (let v = Math.ceil(o.xmin / sx - 1e-9) * sx; v <= o.xmax + 1e-9; v += sx) {
+      const x = this.X(v); c.beginPath(); c.moveTo(x, o.t); c.lineTo(x, this.H - o.b); c.stroke();
+      c.fillText(o.fx(+v.toFixed(6)), x, this.H - o.b + 16);
+    }
+    c.strokeStyle = GC.ax; c.lineWidth = 1.4; c.beginPath();
+    if (o.ymin < 0 && o.ymax > 0) { c.moveTo(o.l, this.Y(0)); c.lineTo(this.W - o.r, this.Y(0)); }
+    c.moveTo(o.l, o.t); c.lineTo(o.l, this.H - o.b); c.lineTo(this.W - o.r, this.H - o.b); c.stroke();
+    if (o.xlab) { c.textAlign = 'right'; c.fillStyle = GC.mute; c.fillText(o.xlab, this.W - o.r, this.H - 8); }
+    c.save(); c.beginPath(); c.rect(o.l, o.t - 2, this.W - o.l - o.r, this.H - o.t - o.b + 4); c.clip();
+  }
+  end() { this.ctx.restore(); }
+  // f(x)->y 곡선
+  fn(f, x0, x1, n, col, w, o2) {
+    o2 = o2 || {}; const c = this.ctx; c.beginPath();
+    for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, X = this.X(x), Y = this.Y(f(x)); i ? c.lineTo(X, Y) : c.moveTo(X, Y); }
+    c.setLineDash(o2.dash || []); c.strokeStyle = col; c.lineWidth = w || 2.5; c.lineJoin = 'round'; c.stroke(); c.setLineDash([]);
+    if (o2.fill) { c.lineTo(this.X(x1), this.Y(0)); c.lineTo(this.X(x0), this.Y(0)); c.closePath(); c.fillStyle = o2.fill; c.fill(); }
+  }
+  // 기록 데이터 (Rec)
+  rec(R, kx, ky, col, w, o2) {
+    o2 = o2 || {}; const c = this.ctx, o = this.o; if (R.n < 2) return;
+    const sc = o2.scale || 1; let started = false; c.beginPath();
+    for (let j = 0; j < R.n; j++) {
+      const t = R.at(kx, j) - (o2.toff || 0); if (t < o.xmin - 0.5) continue; if (t > (o2.tmax === undefined ? 1e9 : o2.tmax)) break;
+      const X = this.X(t), Y = this.Y(R.at(ky, j) * sc); started ? c.lineTo(X, Y) : c.moveTo(X, Y); started = true;
+    }
+    c.strokeStyle = col; c.lineWidth = w || 2.5; c.lineJoin = 'round'; c.setLineDash(o2.dash || []); c.stroke(); c.setLineDash([]);
+  }
+  // 기록 데이터 아래 면적 (0 기준)
+  area(R, kx, ky, col, tmax, tmin) {
+    if (R.n < 2) return; const c = this.ctx; let first = -1, last = 0; c.beginPath();
+    for (let j = 0; j < R.n; j++) {
+      const t = R.at(kx, j); if (t > tmax) break; if (tmin !== undefined && t < tmin) continue;
+      const X = this.X(t), Y = this.Y(R.at(ky, j)); if (first < 0) { c.moveTo(X, this.Y(0)); first = X; } c.lineTo(X, Y); last = X;
+    }
+    if (first < 0) return; c.lineTo(last, this.Y(0)); c.closePath(); c.fillStyle = col; c.fill();
+  }
+  vline(x, col, dash, w) { const c = this.ctx, o = this.o, X = this.X(x); c.beginPath(); c.moveTo(X, o.t); c.lineTo(X, this.H - o.b); c.strokeStyle = col; c.lineWidth = w || 1.5; c.setLineDash(dash || []); c.stroke(); c.setLineDash([]); }
+  hline(y, col, dash, w) { const c = this.ctx, o = this.o, Y = this.Y(y); c.beginPath(); c.moveTo(o.l, Y); c.lineTo(this.W - o.r, Y); c.strokeStyle = col; c.lineWidth = w || 1.5; c.setLineDash(dash || []); c.stroke(); c.setLineDash([]); }
+  dot(x, y, col, r) { const c = this.ctx; c.beginPath(); c.arc(this.X(x), this.Y(y), r || 6, 0, 6.2832); c.fillStyle = col; c.shadowColor = col; c.shadowBlur = 14; c.fill(); c.shadowBlur = 0; }
+  text(s, x, y, col, align, size) { const c = this.ctx; c.fillStyle = col || GC.ink; c.textAlign = align || 'left'; c.font = '500 ' + (size || 17) + 'px "IBM Plex Mono","Noto Sans KR",monospace'; c.fillText(s, x, y); }
+  bars(x0, x1, dt, f, col) { // 구간 막대 (리만 합)
+    const c = this.ctx; for (let t = x0; t < x1 - 1e-9; t += dt) { const a = this.X(t), b = this.X(Math.min(t + dt, x1)), y = this.Y(f(t)); c.fillStyle = col; c.fillRect(a + 1, y, Math.max(1, b - a - 2), this.Y(0) - y); }
+  }
+}
+/* 기록 링버퍼 */
+class Rec {
+  constructor(keys, cap) { this.keys = keys; this.cap = cap; this.d = {}; keys.forEach(k => this.d[k] = new Float32Array(cap)); this.n = 0; this.h = 0; }
+  push(o) { const i = (this.h + this.n) % this.cap; for (const k of this.keys) this.d[k][i] = o[k]; if (this.n < this.cap) this.n++; else this.h = (this.h + 1) % this.cap; }
+  at(k, j) { return this.d[k][(this.h + j) % this.cap]; }
+  last(k) { return this.n ? this.at(k, this.n - 1) : 0; }
+  clear() { this.n = 0; this.h = 0; }
+}
+
+/* ===== 3D 자산 (Three.js 절차적 모델) ===== */
+const T = THREE;
+const lin = h => new T.Color(h).convertSRGBToLinear();
+const COL = { bg: 0x04090f, cy: 0x2ee6d2, am: 0xffb454, ice: 0xcfe9f5 };
+const V3 = (x, y, z) => new T.Vector3(x, y, z);
+const UP = V3(0, 1, 0);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const lerp = (a, b, t) => a + (b - a) * t;
+
+function glowTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.18, 'rgba(255,255,255,.75)'); gr.addColorStop(.5, 'rgba(255,255,255,.16)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c);
+}
+function makeEnv(renderer) {
+  const s = new T.Scene();
+  s.add(new T.Mesh(new T.SphereGeometry(50, 24, 12), new T.MeshBasicMaterial({ color: lin(0x02060b), side: T.BackSide })));
+  const panel = (w, h, col, k, pos) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: lin(col).multiplyScalar(k), side: T.DoubleSide })); m.position.set(pos[0], pos[1], pos[2]); m.lookAt(0, 0, 0); s.add(m); };
+  panel(46, 9, 0x2ee6d2, 3.4, [0, 24, -14]); panel(12, 30, 0xcfeaff, 3.6, [-30, 8, 6]); panel(18, 5, 0xffb454, 3.0, [28, 6, -8]);
+  panel(40, 8, 0x9fdcff, 3.0, [8, 18, 22]); panel(60, 60, 0x12404e, 1.4, [0, -28, 0]); panel(30, 6, 0xffffff, 2.2, [0, 30, 0]);
+  const pm = new T.PMREMGenerator(renderer); const rt = pm.fromScene(s, 0.02); pm.dispose(); return rt.texture;
+}
+
+/* ---- 도로 ---- */
+function buildRoad(uni) {
+  const X0 = -120, X1 = 360, dx = 0.1, nx = Math.round((X1 - X0) / dx) + 1, ZS = [];
+  for (let z = -14; z <= 14.001; z += 1) ZS.push(z);
+  const nz = ZS.length, pos = new Float32Array(nx * nz * 3);
+  const taper = z => 1 - sstep(8.5, 11, Math.abs(z));
+  for (let i = 0; i < nx; i++) { const x = X0 + i * dx, h = PH.road(x); for (let j = 0; j < nz; j++) { const k = (i * nz + j) * 3; pos[k] = x; pos[k + 1] = h * taper(ZS[j]); pos[k + 2] = ZS[j]; } }
+  const idx = new Uint32Array((nx - 1) * (nz - 1) * 6); let q = 0;
+  for (let i = 0; i < nx - 1; i++) for (let j = 0; j < nz - 1; j++) { const a = i * nz + j, b = a + 1, c = a + nz, d = c + 1; idx[q++] = a; idx[q++] = b; idx[q++] = c; idx[q++] = b; idx[q++] = d; idx[q++] = c; }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setIndex(new T.BufferAttribute(idx, 1));
+  const m = new T.ShaderMaterial({
+    uniforms: uni, side: T.DoubleSide, extensions: { derivatives: true },
+    vertexShader: 'varying vec3 vW; varying float vH; void main(){ vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; vH=position.y; gl_Position=projectionMatrix*viewMatrix*w; }',
+    fragmentShader: `
+uniform vec3 uBg,uCy,uAm; uniform float uReveal; uniform vec3 uCars[3]; uniform float uLit[3];
+varying vec3 vW; varying float vH;
+float gl(vec2 p,float s,float w){ vec2 q=p/s; vec2 g=abs(fract(q-0.5)-0.5)/fwidth(q); return 1.0-min(min(g.x,g.y)/w,1.0); }
+void main(){
+  float d=distance(vW,cameraPosition); vec2 p=vW.xz;
+  float g1=gl(p,1.0,1.0)*0.15*(1.0-smoothstep(18.0,55.0,d));
+  float g5=gl(p,5.0,1.3)*0.30*(1.0-smoothstep(50.0,150.0,d));
+  float g20=gl(p,20.0,1.6)*0.46;
+  float az=abs(vW.z);
+  float edge=(1.0-min(abs(az-5.4)/(fwidth(az)*1.6),1.0))*0.85;
+  float cl_=vH/0.02; float ct=abs(fract(cl_-0.5)-0.5)/fwidth(cl_);
+  float cl=(1.0-min(ct/1.3,1.0))*step(0.004,abs(vH))*0.75*(1.0-smoothstep(30.0,90.0,d));
+  vec3 col=uBg*1.0;
+  float line=max(max(g1,g5),g20);
+  col+=uCy*(line+cl+edge);
+  col+=mix(uCy,uAm,step(vH,-0.004))*smoothstep(0.0,0.1,abs(vH))*0.10;
+  for(int i=0;i<3;i++){ vec2 dv=vW.xz-uCars[i].xz; float al=dv.x; float la=dv.y; float cone=smoothstep(1.0,5.0,al)*exp(-al/15.0)*exp(-pow(la/(1.0+al*0.26),2.0)); col+=vec3(0.30,0.52,0.60)*cone*uLit[i]*0.30; float pool=exp(-(al*al+la*la)/9.0); col+=vec3(0.04,0.14,0.16)*pool*uLit[i]; }
+  float vis=smoothstep(0.0,30.0,d-(1.0-uReveal)*330.0+12.0);
+  float fade=exp(-pow(d/175.0,2.0));
+  col=mix(uBg,col,fade*vis);
+  gl_FragColor=vec4(col,1.0);
+  #include <encodings_fragment>
+}`
+  });
+  return new T.Mesh(g, m);
+}
+function buildSky(uni) {
+  const m = new T.ShaderMaterial({
+    uniforms: uni, side: T.BackSide, depthWrite: false,
+    vertexShader: 'varying vec3 vP; void main(){ vP=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader: `uniform vec3 uBg,uCy; uniform float uReveal; varying vec3 vP;
+void main(){ float h=vP.y; vec3 col=uBg; float glow=exp(-abs(h)*16.0); float dirw=0.30+0.70*smoothstep(-0.2,1.0,-vP.x);
+col+=uCy*0.10*glow*dirw*uReveal; col+=uCy*0.016*exp(-abs(h)*4.0)*uReveal; gl_FragColor=vec4(col,1.0);
+#include <encodings_fragment>
+}`
+  });
+  const s = new T.Mesh(new T.SphereGeometry(900, 24, 16), m); s.frustumCulled = false; s.renderOrder = -10; return s;
+}
+function buildDust(tex) {
+  const N = 1400, p = new Float32Array(N * 3); let seed = 5; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let i = 0; i < N; i++) { p[i * 3] = -100 + r() * 440; p[i * 3 + 1] = 0.15 + Math.pow(r(), 1.6) * 10; p[i * 3 + 2] = (r() - 0.5) * 50; }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3));
+  return new T.Points(g, new T.PointsMaterial({ size: 3.2, sizeAttenuation: false, map: tex, color: lin(0x9fe8f0), transparent: true, opacity: 0.55, depthWrite: false, blending: T.AdditiveBlending }));
+}
+function buildPosts(tex) {
+  const L = [], H = []; for (let x = -120; x <= 360; x += 10) for (const z of [-6.4, 6.4]) { L.push(x, 0, z, x, 5.2, z, x, 5.2, z, x, 5.0, z - Math.sign(z) * 0.9); H.push(x, 5.0, z - Math.sign(z) * 0.9); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(L, 3));
+  const lines = new T.LineSegments(g, new T.LineBasicMaterial({ color: lin(COL.cy).multiplyScalar(0.7), transparent: true, opacity: 0.45 }));
+  const hg = new T.BufferGeometry(); hg.setAttribute('position', new T.Float32BufferAttribute(H, 3));
+  const heads = new T.Points(hg, new T.PointsMaterial({ size: 16, sizeAttenuation: false, map: tex, color: lin(0x8ff3ff).multiplyScalar(1.4), transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+  const grp = new T.Group(); grp.add(lines, heads); return grp;
+}
+function buildStars(tex) {
+  const N = 500, p = new Float32Array(N * 3); let seed = 9; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let i = 0; i < N; i++) { const th = r() * 6.2832, ph = Math.acos(0.05 + r() * 0.95); p[i * 3] = 800 * Math.sin(ph) * Math.cos(th); p[i * 3 + 1] = 800 * Math.cos(ph); p[i * 3 + 2] = 800 * Math.sin(ph) * Math.sin(th); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3));
+  const s = new T.Points(g, new T.PointsMaterial({ size: 2.2, sizeAttenuation: false, map: tex, color: lin(0xbfeaff), transparent: true, opacity: 0.6, depthWrite: false, blending: T.AdditiveBlending })); s.frustumCulled = false; return s;
+}
+
+/* ---- 부품 ---- */
+class Helix extends T.Curve {
+  constructor(r, L, n) { super(); this.r = r; this.L = L; this.n = n; }
+  getPoint(t, o) { o = o || new T.Vector3(); const a = t * this.n * 6.2832; return o.set(this.r * Math.cos(a), t * this.L, this.r * Math.sin(a)); }
+}
+function springGeo(L, r, turns, wire) {
+  const g = new T.TubeGeometry(new Helix(r, L, turns), turns * 16, wire, 6, false); g.translate(0, -L / 2, 0); return g;
+}
+function placeBetween(obj, a, b, nominal) {
+  const d = b.clone().sub(a), len = d.length(); obj.position.copy(a).add(b).multiplyScalar(0.5);
+  obj.quaternion.setFromUnitVectors(UP, d.clone().divideScalar(len || 1)); if (nominal) obj.scale.set(1, len / nominal, 1); return len;
+}
+function boxEdges(w, h, d, col, mat) {
+  const g = new T.BoxGeometry(w, h, d), grp = new T.Group(); grp.add(new T.Mesh(g, mat));
+  const el = new T.LineSegments(new T.EdgesGeometry(g), new T.LineBasicMaterial({ color: lin(col).multiplyScalar(1.5), transparent: true })); grp.add(el); grp.userData.edge = el; return grp;
+}
+function makeArrow(col) {
+  const g = new T.Group(), mat = new T.MeshBasicMaterial({ color: lin(col).multiplyScalar(1.7), transparent: true });
+  const shaft = new T.Mesh(new T.CylinderGeometry(0.013, 0.013, 1, 8), mat), head = new T.Mesh(new T.ConeGeometry(0.038, 0.1, 12), mat);
+  g.add(shaft, head); g.userData = { shaft, head, mat }; return g;
+}
+function setArrow(g, from, vec) {
+  const L = vec.length(); g.visible = L > 0.004; if (!g.visible) return;
+  g.position.copy(from); const d = vec.clone().divideScalar(L);
+  if (d.y < -0.9999) g.quaternion.setFromAxisAngle(V3(0, 0, 1), Math.PI); else g.quaternion.setFromUnitVectors(UP, d);
+  const h = Math.min(0.1, L * 0.6), sl = Math.max(L - h, 0.0005);
+  g.userData.shaft.scale.y = sl; g.userData.shaft.position.y = sl / 2; g.userData.head.scale.setScalar(h / 0.1); g.userData.head.position.y = L - h / 2;
+}
+
+/* ---- 바퀴 ---- */
+function makeWheel(M, side) {
+  const root = new T.Group(), spin = new T.Group(); root.add(spin); const R = 0.33;
+  const prof = [[0.20, -0.12], [0.27, -0.126], [0.318, -0.11], [0.332, -0.07], [0.336, 0], [0.332, 0.07], [0.318, 0.11], [0.27, 0.126], [0.20, 0.12]].map(p => new T.Vector2(p[0], p[1]));
+  const tg = new T.LatheGeometry(prof, 48); tg.rotateX(Math.PI / 2); spin.add(new T.Mesh(tg, M.tire));
+  for (const z of [-0.07, 0, 0.07]) { const pts = []; for (let i = 0; i <= 64; i++) { const a = i / 64 * 6.2832; pts.push(new T.Vector3(0.3375 * Math.cos(a), 0.3375 * Math.sin(a), z)); } spin.add(new T.Line(new T.BufferGeometry().setFromPoints(pts), M.tline)); }
+  const rp = [[0, -0.03], [0.07, -0.04], [0.19, -0.075], [0.215, -0.06], [0.215, 0.06], [0.2, 0.08], [0.07, 0.05], [0, 0.04]].map(p => new T.Vector2(p[0], p[1]));
+  const rg = new T.LatheGeometry(rp, 40); rg.rotateX(Math.PI / 2); spin.add(new T.Mesh(rg, M.rim));
+  for (let k = 0; k < 5; k++) { const sp = new T.Mesh(new T.BoxGeometry(0.2, 0.034, 0.03), M.rim); const a = k / 5 * 6.2832; sp.position.set(0.115 * Math.cos(a), 0.115 * Math.sin(a), 0.075); sp.rotation.z = a; spin.add(sp);
+    const sp2 = new T.Mesh(new T.BoxGeometry(0.19, 0.012, 0.012), M.glow); sp2.position.set(0.115 * Math.cos(a), 0.115 * Math.sin(a), 0.093); sp2.rotation.z = a; spin.add(sp2); }
+  const lip = new T.Mesh(new T.TorusGeometry(0.214, 0.008, 6, 48), M.glow); lip.position.z = 0.062; spin.add(lip);
+  const cap = new T.Mesh(new T.TorusGeometry(0.05, 0.009, 6, 24), M.amber); cap.position.z = 0.085; spin.add(cap);
+  const disc = new T.Mesh(new T.CylinderGeometry(0.15, 0.15, 0.018, 32).rotateX(Math.PI / 2), M.disc); disc.position.z = 0.0; spin.add(disc);
+  const cal = new T.Mesh(new T.BoxGeometry(0.13, 0.07, 0.07), M.amber); cal.position.set(0.0, 0.14, 0.0); root.add(cal);
+  if (side < 0) root.rotation.y = Math.PI;
+  return { root, spin, R, side };
+}
+
+/* ---- 자동차 ---- */
+function makeCar() {
+  const car = { root: new T.Group(), body: new T.Group(), mats: [], wheels: [], struts: [], aAll: 1, aShell: 1, aSusp: 0, beamU: { value: 1 } };
+  const reg = (m, base, tag) => { m.transparent = true; m.userData = { base: base === undefined ? 1 : base, tag: tag || 'shell' }; car.mats.push(m); return m; };
+  const M = {
+    paint: reg(new T.MeshPhysicalMaterial({ color: lin(0x15293a), metalness: 0.8, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.1, envMapIntensity: 1.5 }), 1, 'shell'),
+    glass: reg(new T.MeshPhysicalMaterial({ color: lin(0x0a2630), metalness: 0.3, roughness: 0.06, envMapIntensity: 1.8 }), 0.78, 'shell'),
+    line: reg(new T.LineBasicMaterial({ color: lin(COL.cy).multiplyScalar(1.5) }), 0.95, 'line'),
+    line2: reg(new T.LineBasicMaterial({ color: lin(COL.cy).multiplyScalar(0.8) }), 0.5, 'shell'),
+    head: reg(new T.MeshBasicMaterial({ color: lin(0xdff8ff).multiplyScalar(2.6) }), 1, 'lamp'),
+    tail: reg(new T.MeshBasicMaterial({ color: lin(0xff4a3d).multiplyScalar(2.2) }), 1, 'lamp'),
+    drl: reg(new T.MeshBasicMaterial({ color: lin(COL.cy).multiplyScalar(2.4) }), 1, 'lamp'),
+    tire: reg(new T.MeshStandardMaterial({ color: lin(0x0b1014), roughness: 0.82, metalness: 0.1 }), 1, 'wheel'),
+    tline: reg(new T.LineBasicMaterial({ color: lin(COL.cy).multiplyScalar(0.9) }), 0.45, 'wheel'),
+    rim: reg(new T.MeshStandardMaterial({ color: lin(0x7fb7bd), roughness: 0.28, metalness: 1, envMapIntensity: 1.3 }), 1, 'wheel'),
+    glow: reg(new T.MeshBasicMaterial({ color: lin(COL.cy).multiplyScalar(2.2) }), 1, 'wheel'),
+    amber: reg(new T.MeshBasicMaterial({ color: lin(COL.am).multiplyScalar(1.5) }), 1, 'wheel'),
+    disc: reg(new T.MeshStandardMaterial({ color: lin(0x2a3640), roughness: 0.45, metalness: 0.9 }), 1, 'wheel'),
+    spring: reg(new T.MeshStandardMaterial({ color: lin(COL.cy), emissive: lin(COL.cy), emissiveIntensity: 0.55, roughness: 0.3, metalness: 0.6 }), 1, 'susp'),
+    tube: reg(new T.MeshStandardMaterial({ color: lin(0x9fb4c0), emissive: lin(COL.am), emissiveIntensity: 0.0, roughness: 0.3, metalness: 0.9 }), 1, 'susp'),
+    rod: reg(new T.MeshStandardMaterial({ color: lin(0xe8f3f9), roughness: 0.2, metalness: 1 }), 1, 'susp'),
+    beam: null
+  };
+  car.M = M;
+  // 하부 차체
+  const sh = new T.Shape(); sh.moveTo(-2.20, 0.30);
+  const arch = cx => { sh.lineTo(cx - 0.4287, 0.30); sh.absarc(cx, 0.33, 0.43, Math.PI + 0.0698, -0.0698, true); };
+  arch(-1.35); arch(1.35); sh.lineTo(2.22, 0.30); sh.lineTo(2.27, 0.48); sh.bezierCurveTo(2.31, 0.58, 2.27, 0.68, 2.12, 0.74);
+  sh.bezierCurveTo(1.80, 0.86, 1.40, 0.95, 0.95, 0.98); sh.lineTo(-1.30, 1.00); sh.bezierCurveTo(-1.80, 1.00, -2.00, 0.98, -2.12, 0.92);
+  sh.bezierCurveTo(-2.22, 0.84, -2.26, 0.70, -2.24, 0.55); sh.lineTo(-2.20, 0.30);
+  const bt = 0.1, g1 = new T.ExtrudeGeometry(sh, { depth: 1.7, bevelEnabled: true, bevelThickness: bt, bevelSize: bt, bevelOffset: -bt, bevelSegments: 3, curveSegments: 18 }); g1.translate(0, 0, -0.85);
+  car.body.add(new T.Mesh(g1, M.paint));
+  const cb = new T.Shape(); cb.moveTo(-1.35, 0.97); cb.bezierCurveTo(-1.05, 1.05, -0.85, 1.28, -0.30, 1.31); cb.bezierCurveTo(0.20, 1.33, 0.45, 1.30, 0.62, 1.20); cb.bezierCurveTo(0.75, 1.12, 0.88, 1.04, 0.98, 0.97); cb.lineTo(-1.35, 0.97);
+  const g2 = new T.ExtrudeGeometry(cb, { depth: 1.34, bevelEnabled: true, bevelThickness: 0.1, bevelSize: 0.1, bevelOffset: -0.1, bevelSegments: 3, curveSegments: 18 }); g2.translate(0, 0, -0.67);
+  car.body.add(new T.Mesh(g2, M.glass));
+  for (const [s, w] of [[sh, 0.952], [cb, 0.772]]) for (const z of [-w, w]) { const pts = s.getPoints(26).map(p => new T.Vector3(p.x, p.y, z)); car.body.add(new T.Line(new T.BufferGeometry().setFromPoints(pts), M.line)); }
+  // 캐릭터 라인 (벨트라인)
+  for (const z of [-0.953, 0.953]) { const pts = []; for (let i = 0; i <= 30; i++) { const x = -2.1 + 4.3 * i / 30; pts.push(new T.Vector3(x, 0.62 + 0.10 * Math.sin(i / 30 * 3.14) + 0.04 * (i / 30), z)); } car.body.add(new T.Line(new T.BufferGeometry().setFromPoints(pts), M.line2)); }
+  // 램프
+  for (const z of [-0.62, 0.62]) { const hl = new T.Mesh(new T.BoxGeometry(0.2, 0.045, 0.34), M.head); hl.position.set(2.17, 0.67, z); hl.rotation.z = -0.5; car.body.add(hl); }
+  const drl = new T.Mesh(new T.BoxGeometry(0.03, 0.03, 1.5), M.drl); drl.position.set(2.265, 0.54, 0); car.body.add(drl);
+  const tl = new T.Mesh(new T.BoxGeometry(0.03, 0.05, 1.6), M.tail); tl.position.set(-2.245, 0.78, 0); car.body.add(tl);
+  // 실루엣 글로우 점
+  car.glowTex = glowTexture();
+  const gp = new T.Points(new T.BufferGeometry().setFromPoints([V3(2.3, 0.67, -0.62), V3(2.3, 0.67, 0.62)]), new T.PointsMaterial({ size: 38, sizeAttenuation: false, map: car.glowTex, color: lin(0xcfeeff).multiplyScalar(1.5), transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+  car.body.add(gp); car.hgp = gp;
+  const tgp = new T.Points(new T.BufferGeometry().setFromPoints([V3(-2.3, 0.78, -0.65), V3(-2.3, 0.78, 0.65), V3(-2.3, 0.78, 0)]), new T.PointsMaterial({ size: 22, sizeAttenuation: false, map: car.glowTex, color: lin(0xff3d33).multiplyScalar(1.3), transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+  car.body.add(tgp); car.tgp = tgp;
+  // 헤드라이트 빔
+  car.beamMat = new T.ShaderMaterial({
+    uniforms: { uA: car.beamU }, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
+    vertexShader: 'varying float vU; varying vec3 vN; varying vec3 vV; void main(){ vU=1.0-uv.y; vN=normalize(normalMatrix*normal); vec4 mv=modelViewMatrix*vec4(position,1.0); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }',
+    fragmentShader: 'uniform float uA; varying float vU; varying vec3 vN; varying vec3 vV; void main(){ float e=pow(max(abs(dot(normalize(vN),normalize(vV))),0.0001),1.6); float a=uA*0.16*pow(clamp(1.0-vU,0.0,1.0),1.6)*e; a=max(a,0.0); gl_FragColor=vec4(vec3(0.55,0.85,1.0)*a,a);\n#include <encodings_fragment>\n}'
+  });
+  for (const z of [-0.62, 0.62]) { const cg = new T.ConeGeometry(1.5, 16, 24, 1, true); cg.translate(0, -8, 0); cg.rotateZ(Math.PI / 2 + 0.07); const cm = new T.Mesh(cg, car.beamMat); cm.position.set(2.2, 0.66, z); car.body.add(cm); }
+  car.beamK = 1; car.root.add(car.body);
+  // 서스펜션 + 바퀴
+  const sg = springGeo(0.41, 0.058, 7, 0.0085), tubeG = new T.CylinderGeometry(0.03, 0.03, 0.27, 14), rodG = new T.CylinderGeometry(0.013, 0.013, 0.27, 10);
+  for (const [wx, wz] of [[1.35, 0.85], [1.35, -0.85], [-1.35, 0.85], [-1.35, -0.85]]) {
+    const w = makeWheel(M, Math.sign(wz)); w.root.position.set(wx, 0.33, wz); car.root.add(w.root); w.wx = wx; w.wz = wz; car.wheels.push(w);
+    const st = { wx, wz, spring: new T.Mesh(sg, M.spring), tube: new T.Mesh(tubeG, M.tube), rod: new T.Mesh(rodG, M.rod), grp: new T.Group() };
+    const zz = 0.6 * Math.sign(wz); st.zz = zz;
+    st.grp.add(st.spring, st.tube, st.rod);
+    const link = new T.Mesh(new T.BoxGeometry(0.03, 0.03, 0.25), M.rod); st.link = link; st.grp.add(link);
+    car.root.add(st.grp); car.struts.push(st);
+  }
+  car.root.traverse(o => { o.frustumCulled = false; });
+  return car;
+}
+function applyCarAlpha(car) {
+  for (const m of car.mats) {
+    const tag = m.userData.tag; let f = car.aAll;
+    if (tag === 'shell') f *= car.aShell; else if (tag === 'line') f *= 0.35 + 0.65 * car.aShell; else if (tag === 'susp') f *= car.aSusp;
+    m.opacity = m.userData.base * f; m.depthWrite = (tag === 'shell') ? car.aShell > 0.9 : f > 0.9;
+  }
+  car.root.visible = car.aAll > 0.01; car.beamU.value = car.aAll * car.beamK;
+  car.struts.forEach(s => s.grp.visible = car.aSusp > 0.01);
+}
+const WB = 2.7, HW = 1.35, RW = 0.33;
+function poseCar(car, st) {
+  car.root.position.set(st.x, 0, st.z || 0);
+  const h = (st.xsF + st.xsR) / 2, th = (st.xsF - st.xsR) / WB; car.body.position.y = h; car.body.rotation.z = th;
+  const c = Math.cos(th), s = Math.sin(th);
+  car.wheels.forEach((w, i) => {
+    const front = w.wx > 0, xu = front ? st.xuF : st.xuR;
+    w.root.position.y = RW + xu; w.spin.rotation.z = -st.spin * (w.side > 0 ? 1 : -1);
+    const S = car.struts[i]; S.glowP = front ? st.PF : st.PR;
+    const lx = S.wx, ly = 0.84, top = V3(lx * c - ly * s, h + lx * s + ly * c, S.zz);
+    const bot = V3(S.wx, RW + xu + 0.10, S.zz);
+    placeBetween(S.spring, top, bot, 0.41);
+    const d = top.clone().sub(bot), len = d.length(), dir = d.clone().divideScalar(len);
+    const q = new T.Quaternion().setFromUnitVectors(UP, dir);
+    S.tube.quaternion.copy(q); S.tube.position.copy(bot).addScaledVector(dir, 0.135);
+    S.rod.quaternion.copy(q); S.rod.position.copy(top).addScaledVector(dir, -0.135);
+    S.link.position.set(S.wx, RW + xu + 0.10, (S.zz + w.wz) / 2 * 1.0);
+    S.link.scale.z = Math.abs(w.wz - S.zz) / 0.25;
+    S.topW = top; S.botW = bot;
+  });
+  car.M.tube.emissiveIntensity = clamp(0.05 + (st.PF || 0) / 400 * 2.4, 0, 3);
+}
+
+/* ---- 1·2자유도 실험 장치 ---- */
+function makeRig() {
+  const rig = { root: new T.Group(), mats: [], ext: 0 };
+  const reg = (m, base, tag) => { m.transparent = true; m.userData = { base: base === undefined ? 1 : base, tag: tag || 'a' }; rig.mats.push(m); return m; };
+  const steel = reg(new T.MeshStandardMaterial({ color: lin(0x2b3b48), roughness: 0.38, metalness: 0.9, envMapIntensity: 1.2 }), 1);
+  const steel2 = reg(new T.MeshStandardMaterial({ color: lin(0x34505a), roughness: 0.38, metalness: 0.9, envMapIntensity: 1.2 }), 1, 'wheelm');
+  const springM = reg(new T.MeshStandardMaterial({ color: lin(COL.cy), emissive: lin(COL.cy), emissiveIntensity: 0.6, roughness: 0.3, metalness: 0.6 }), 1);
+  const tireM = reg(new T.MeshStandardMaterial({ color: lin(0x6fc2d6), emissive: lin(0x2a8aa0), emissiveIntensity: 0.5, roughness: 0.3, metalness: 0.6 }), 1, 'ext');
+  const tubeM = reg(new T.MeshStandardMaterial({ color: lin(0x9fb4c0), emissive: lin(COL.am), emissiveIntensity: 0, roughness: 0.3, metalness: 0.9 }), 1);
+  const rodM = reg(new T.MeshStandardMaterial({ color: lin(0xe8f3f9), roughness: 0.2, metalness: 1 }), 1);
+  const lineM = reg(new T.LineBasicMaterial({ color: lin(COL.cy).multiplyScalar(1.5) }), 0.9);
+  const roadM = reg(new T.MeshStandardMaterial({ color: lin(0x10303a), roughness: 0.6, metalness: 0.3, side: T.DoubleSide }), 1, 'ext');
+  const hatchM = reg(new T.LineBasicMaterial({ color: lin(COL.cy).multiplyScalar(0.9) }), 0.7, 'pyl');
+  const pylM = reg(new T.MeshStandardMaterial({ color: lin(0x1d2a35), roughness: 0.5, metalness: 0.8 }), 1, 'pyl');
+  Object.assign(rig, { steel, tubeM, springM });
+  const body = boxEdges(0.84, 0.26, 0.52, COL.cy, steel); rig.body = body; rig.root.add(body);
+  const slab = boxEdges(0.9, 0.16, 0.56, COL.cy, steel2); rig.slab = slab; rig.root.add(slab);
+  const pyl = boxEdges(0.5, 0.44, 0.3, COL.cy, pylM); pyl.position.set(0, 0.22, 0); rig.pyl = pyl; rig.root.add(pyl);
+  const hp = []; for (let i = -6; i <= 6; i++) hp.push(i * 0.11, 0, 0.3, i * 0.11 - 0.1, -0.1, 0.3); rig.hatch = new T.LineSegments(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(hp, 3)), hatchM); rig.root.add(rig.hatch);
+  rig.spring = new T.Mesh(springGeo(0.5, 0.075, 7, 0.011), springM); rig.root.add(rig.spring);
+  rig.tspring = new T.Mesh(springGeo(0.44, 0.1, 6, 0.012), tireM); rig.root.add(rig.tspring);
+  rig.tube = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 0.36, 18), tubeM); rig.rod = new T.Mesh(new T.CylinderGeometry(0.02, 0.02, 0.36, 12), rodM); rig.root.add(rig.tube, rig.rod);
+  for (const x of [-0.5, 0.5]) { const gp = new T.Line(new T.BufferGeometry().setFromPoints([V3(x, 0.6, 0), V3(x, 1.9, 0)]), lineM); rig.root.add(gp); }
+  // 도로 단면
+  const NX = 120, SX = 6; rig.NX = NX; rig.SX = SX;
+  const vp = new Float32Array(NX * 3 * 3); rig.vp = vp; // topFront, topBack, botFront
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(vp, 3));
+  const ix = []; for (let i = 0; i < NX - 1; i++) { const tf = i, tb = NX + i, bf = 2 * NX + i; ix.push(tf, tb, tf + 1, tb, tb + 1, tf + 1, tf, bf, tf + 1, bf, bf + 1, tf + 1); }
+  g.setIndex(ix); rig.road = new T.Mesh(g, roadM); rig.road.frustumCulled = false; rig.root.add(rig.road);
+  rig.edge = new T.Line(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array(NX * 3), 3)), lineM); rig.edge.frustumCulled = false; rig.root.add(rig.edge);
+  // 화살표
+  rig.aFs = makeArrow(COL.cy); rig.aFd = makeArrow(COL.am); rig.aV = makeArrow(COL.cy); rig.aA = makeArrow(COL.am);
+  rig.root.add(rig.aFs, rig.aFd, rig.aV, rig.aA);
+  rig.mats.push(...[rig.aFs, rig.aFd, rig.aV, rig.aA].map(a => { a.userData.mat.userData = { base: 1, tag: 'arrow' }; return a.userData.mat; }));
+  for (const b of [body, slab, pyl]) { const em = b.userData.edge.material; em.userData = { base: 0.9, tag: b === pyl ? 'pyl' : 'a' }; rig.mats.push(em); }
+  const plat = boxEdges(3.6, 0.05, 1.5, COL.cy, pylM); plat.position.set(0, -0.025, 0); rig.root.add(plat); { const em = plat.userData.edge.material; em.userData = { base: 0.6, tag: 'a' }; rig.mats.push(em); }
+  rig.aAll = 1; rig.aArrows = 0; rig.root.traverse(o => o.frustumCulled = false);
+  return rig;
+}
+// 쿼터카 장치 포즈. st: {ext, bx, ux, yr, s0 (도로 시작 위치), Fs, Fd, v, a, P}
+function poseRig(rig, st) {
+  const ext = st.ext, bx = st.bx, ux = ext * st.ux, yr = ext * st.yr;
+  const sY = 0.52 + ux, bY = 1.23 + bx;
+  rig.slab.position.set(0, sY, 0); rig.body.position.set(0, bY, 0);
+  rig.pyl.position.y = 0.22; rig.hatch.position.y = 0.0;
+  const sTop = V3(0, sY + 0.08, 0), bBot = V3(0, bY - 0.13, 0);
+  placeBetween(rig.spring, V3(-0.22, sTop.y, 0), V3(-0.22, bBot.y, 0), 0.5);
+  const tP = V3(0.22, sTop.y, 0), tQ = V3(0.22, bBot.y, 0), dir = V3(0, 1, 0), len = tQ.y - tP.y;
+  rig.tube.position.set(0.22, tP.y + 0.18, 0); rig.rod.position.set(0.22, tQ.y - 0.18, 0);
+  placeBetween(rig.tspring, V3(0, yr, 0), V3(0, sY - 0.08, 0), 0.44);
+  rig.tspring.visible = ext > 0.02; rig.tspring.scale.x = rig.tspring.scale.z = 1;
+  rig.road.visible = rig.edge.visible = ext > 0.02;
+  rig.pyl.visible = rig.hatch.visible = ext < 0.98;
+  // 도로 프로파일
+  if (ext > 0.02) {
+    const vp = rig.vp, NX = rig.NX, ep = rig.edge.geometry.attributes.position.array;
+    for (let i = 0; i < NX; i++) {
+      const x = -rig.SX / 2 + rig.SX * i / (NX - 1), h = ext * PH.road(st.s0 + x * 1.0) - 0.0;
+      const y = h; vp[i * 3] = x; vp[i * 3 + 1] = y; vp[i * 3 + 2] = 0.3;
+      vp[(NX + i) * 3] = x; vp[(NX + i) * 3 + 1] = y; vp[(NX + i) * 3 + 2] = -0.3;
+      vp[(2 * NX + i) * 3] = x; vp[(2 * NX + i) * 3 + 1] = -0.14; vp[(2 * NX + i) * 3 + 2] = 0.3;
+      ep[i * 3] = x; ep[i * 3 + 1] = y + 0.002; ep[i * 3 + 2] = 0.301;
+    }
+    rig.road.geometry.attributes.position.needsUpdate = true; rig.edge.geometry.attributes.position.needsUpdate = true;
+  }
+  rig.tubeM.emissiveIntensity = clamp(0.05 + (st.P || 0) / 320 * 2.6, 0, 3);
+  if (rig.aArrows) {
+    setArrow(rig.aFs, V3(-0.22, bBot.y, 0.0), V3(0, clamp(st.Fs * 1.9e-4, -0.9, 0.9), 0));
+    setArrow(rig.aFd, V3(0.22, bBot.y, 0.0), V3(0, clamp(st.Fd * 5e-4, -0.9, 0.9), 0));
+  } else { rig.aFs.visible = rig.aFd.visible = false; }
+  if (rig.aKin) { setArrow(rig.aV, V3(0.5, bY + 0.0, 0.32), V3(0, clamp(st.v * 0.45, -0.9, 0.9), 0)); setArrow(rig.aA, V3(-0.5, bY, 0.32), V3(0, clamp(st.a * 0.045, -0.9, 0.9), 0)); }
+  else { rig.aV.visible = rig.aA.visible = false; }
+  rig.bodyY = bY; rig.slabY = sY;
+}
+function applyRigAlpha(rig) {
+  for (const m of rig.mats) {
+    const tag = m.userData.tag; let f = rig.aAll;
+    if (tag === 'ext') f *= clamp(rig.ext * 1.5, 0, 1); else if (tag === 'pyl') f *= 1 - clamp(rig.ext * 1.5, 0, 1);
+    m.opacity = m.userData.base * f; m.depthWrite = f > 0.9;
+  }
+  rig.root.visible = rig.aAll > 0.01;
+}
+
+/* ===== 상태·시뮬레이션·장면 ===== */
+const $ = id => document.getElementById(id);
+const S = {
+  W: 1920, H: 1080, scale: 1, idx: -1, step: 0, ts: 0, simT: 0, simAcc: 0, timeScale: 1, v: 9, started: false,
+  noWrap: false, sims: [], cars: [], rig: null, rg: null, rigX: 0, recAcc: 0, introDone: false,
+  tg: {}, cur: { car: 0, cars3: 0, shell: 1, susp: 0, rig: 0, ext: 0 }, tags: [], tagOn: {}, snd: null
+};
+S.pp = PH.sdofParams(250, 16000, 1000, 0.1);
+const KS = 16000, CS = 1000, MS = 250;
+
+class CarSim {
+  constructor(i, c, z) { this.i = i; this.c = c; this.z = z; this.qf = new PH.QC(c); this.qr = new PH.QC(c); this.x = 0; this.spin = 0; this.active = i === 0; this.rec = new Rec(['t', 'xs'], 700); this.m = { a: 0, t: 0, s: 0 }; this.warm = 0; }
+  reset(x) { this.x = x; this.qf.c = this.qr.c = this.c; this.qf.reset(x + HW); this.qr.reset(x - HW); this.m = { a: 0, t: 0, s: 0 }; this.rec.clear(); this.warm = 0; }
+  step(h, v) {
+    this.qf.c = this.qr.c = this.c; this.qf.step(h, this.x + HW, v); this.qr.step(h, this.x - HW, v); this.x += v * h; this.spin += v * h / RW;
+    const k = h / 3, q = this.qf; this.warm += h;
+    this.m.a += (q.as * q.as - this.m.a) * k; this.m.t += ((q.xu - q.y) ** 2 - this.m.t) * k; this.m.s += ((q.xs - q.xu) ** 2 - this.m.s) * k;
+  }
+}
+/* 1·2자유도 실험 장치 상태 */
+function newRg() {
+  return { active: false, mode: 'sdof', sd: new PH.SDOF({}), qc: new PH.QC(1000), s: 44, vRoad: 8, hold: 0, cycle: 6.5, rec: new Rec(['t', 'x', 'v', 'a', 'P', 'E'], 900), recQ: new Rec(['t', 'y', 'xu', 'xs'], 900), ext: 0 };
+}
+function rigStep(h) {
+  const R = S.rg; if (!R.active) return;
+  if (R.mode === 'sdof') {
+    if (R.hold > 0) { R.hold -= h; if (R.hold <= 0) { R.sd.reset(); R.rec.clear(); } return; }
+    R.sd.step(h); if (R.sd.t >= R.cycle) R.hold = 1.3;
+  } else { R.qc.step(h, R.s, R.vRoad); R.s += R.vRoad * h; }
+}
+function simStep(h) {
+  S.simT += h; for (const c of S.sims) if (c.active) c.step(h, S.v); rigStep(h);
+  S.recAcc += h;
+  if (S.recAcc >= 1 / 90) {
+    S.recAcc -= 1 / 90; const R = S.rg;
+    if (R.active) { if (R.mode === 'sdof') { if (R.hold <= 0) R.rec.push({ t: R.sd.t, x: R.sd.x, v: R.sd.v, a: R.sd.a, P: R.sd.P, E: R.sd.E }); } else R.recQ.push({ t: R.qc.t, y: R.qc.y, xu: R.qc.xu, xs: R.qc.xs }); }
+    const c0 = S.sims[0], q = c0.qf; S.rec0.push({ t: S.simT, vrel: q.vrel, P: q.P, E: q.E, xs: q.xs });
+    for (const c of S.sims) if (c.active) c.rec.push({ t: S.simT, xs: (c.qf.xs + c.qr.xs) / 2 });
+    if (S.trailOn) { const x = c0.x; const L = S.trail; if (!L.length || x - L[L.length - 1][0] >= 0.1) { L.push([x, PH.road(x), (c0.qf.xs + c0.qr.xs) / 2]); if (L.length > 300) L.shift(); } }
+  }
+  if (S.snd && S.sims[0].qf.au > 0 && Math.abs(S.sims[0].qf.au) > 170 && S.simT - (S.lastThump || 0) > 0.35) { S.lastThump = S.simT; S.snd.thump(Math.min(1, Math.abs(S.sims[0].qf.au) / 700)); }
+}
+function shiftWorld(dx) { for (const c of S.sims) { c.x += dx; } S.trail.forEach(p => p[0] += dx); if (CAM.from) { CAM.from.pos.x += dx; CAM.from.tgt.x += dx; } CAM.pos.x += dx; CAM.tgt.x += dx; }
+
+/* ---- 카메라 ---- */
+const CAM = { pos: V3(0, 2, 10), tgt: V3(), fov: 40, sx: 0, sy: 0, from: null, trans: 1, dur: 2.4 };
+function kf(keys, t) {
+  const n = keys.length; if (t <= keys[0][0]) return keys[0].slice(1); if (t >= keys[n - 1][0]) return keys[n - 1].slice(1);
+  let i = 0; while (i < n - 2 && t >= keys[i + 1][0]) i++;
+  const p0 = keys[Math.max(i - 1, 0)], p1 = keys[i], p2 = keys[i + 1], p3 = keys[Math.min(i + 2, n - 1)];
+  const dt = p2[0] - p1[0], u = (t - p1[0]) / dt, u2 = u * u, u3 = u2 * u;
+  const h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2, o = [];
+  for (let k = 1; k < p1.length; k++) {
+    const m1 = (p2[k] - p0[k]) / Math.max(p2[0] - p0[0], 1e-6) * dt, m2 = (p3[k] - p1[k]) / Math.max(p3[0] - p1[0], 1e-6) * dt;
+    o.push(h00 * p1[k] + h10 * m1 + h01 * p2[k] + h11 * m2);
+  }
+  return o;
+}
+const car0 = () => S.sims[0];
+function relCam(r, tg, fov, sx, sy) { const c = car0(); return { p: V3(c.x + r[0], r[1], c.z + r[2]), t: V3(c.x + tg[0], tg[1], c.z + tg[2]), fov, sx: sx || 0, sy: sy || 0 }; }
+function rigC() { return V3(S.rigX, 1.15, 0); }
+function orb(c, r, th, h, fov, sx, sy, dy) { return { p: V3(c.x + r * Math.sin(th), h, c.z + r * Math.cos(th)), t: V3(c.x, c.y + (dy || 0), c.z), fov, sx: sx || 0, sy: sy || 0 }; }
+const RWd = (x, y, z) => V3(S.rigX + x, 0.28 + y, z || 0);
+const CWd = (x, y, z, i) => { const c = S.sims[i || 0]; return V3(c.x + x, y, c.z + (z || 0)); };
+
+/* ---- 도입 키프레임 : [t, 상대 카메라(x,y,z), 상대 목표(x,y,z), fov, sx] ---- */
+const INTRO = [
+  [0, 120, 1.3, 3.8, 0, 0.8, 0, 28, 0], [4, 84, 1.2, 3.8, 0, 0.8, 0, 28, 0], [8, 48, 1.1, 3.6, 0, 0.8, 0, 30, 0], [11, 25, 1.0, 3.4, 0, 0.75, 0, 33, 0],
+  [13.5, 11, 0.85, 3.2, 0.6, 0.65, 0.3, 37, 0], [15.5, 3.8, 0.55, 2.9, 1.25, 0.45, 0.75, 44, 0], [17.5, 0.2, 0.50, 2.6, 1.3, 0.50, 0.85, 46, 0],
+  [19.5, -1.8, 0.62, 3.3, 1.0, 0.55, 0.7, 42, 0.12], [22, -3.4, 0.85, 5.4, 0.8, 0.6, 0.2, 38, 0.2], [26, -4.0, 0.95, 6.2, 0.7, 0.62, 0.1, 36, 0.2]
+];
+const INTRO_X0 = -17.85;
+
+/* ---- 장면 정의 ---- */
+const SC = [];
+SC.push({ // 01 도입
+  ui: 'u1', steps: 0, ts: 1.6, tg: { car: 1, shell: 1, susp: 0 }, noWrap: true,
+  enter() { S.intro = 0; $('u1').classList.remove('show'); S.sims[0].reset(INTRO_X0); S.simT = 0; S.rec0.clear(); S.cur.car = 0; S.cur.cars3 = 0; S.simAcc = 0; },
+  skip() { if (S.ts < 19.6) { S.ts = 19.6; } },
+  cam(ts) { const k = kf(INTRO, ts), c = car0(); const sway = ts > 19 ? Math.sin(ts * 0.3) * 0.25 : 0; return { p: V3(c.x + k[0], k[1], c.z + k[2] + sway), t: V3(c.x + k[3], k[4], c.z + k[5]), fov: k[6], sx: k[7], sy: 0 }; },
+  upd() { const t = S.ts; U.uReveal.value = sstep(0.4, 6.0, t); U.uLit.value[0] = sstep(2.0, 3.6, t); S.cars[0].beamK = sstep(2.0, 3.6, t);
+    S.cars[0].hgp.material.opacity = sstep(1.6, 3.0, t); S.cars[0].tgp.material.opacity = sstep(2.2, 4.0, t);
+    S.tg.car = sstep(1.0, 5.0, t); if (t >= 17.6 && !$('u1').classList.contains('show')) $('u1').classList.add('show'); },
+  tags: []
+});
+SC.push({ // 02 문제 제기
+  ui: 'u2', steps: 2, ts: 0.9, tg: { car: 1, shell: 1, susp: 0 }, trail: true,
+  cam(ts) { const k = kf([[0, 1.0, 1.2, 8.2, 0.2, 0.75, 0, 36], [8, -0.4, 1.0, 7.4, 0.2, 0.75, 0, 36]], ts); const c = car0(); return { p: V3(c.x + k[0], k[1], c.z + k[2]), t: V3(c.x + k[3], k[4], c.z + k[5]), fov: k[6], sx: 0.2, sy: 0.04 }; }
+});
+SC.push({ // 03 원리
+  ui: 'u3', steps: 2, ts: 0.45, tg: { car: 1, shell: 0.1, susp: 1 },
+  enter() { this.setHi(0); }, onStep(k) { this.setHi(k); },
+  setHi(k) { const M = S.cars[0].M; M.spring.emissiveIntensity = k === 1 ? 2.6 : 0.55; S.forceGlow = k === 2 ? 1.6 : 0; },
+  leave() { S.cars[0].M.spring.emissiveIntensity = 0.55; S.forceGlow = 0; },
+  cam(ts) { const a = 0.0 + 0.1 * Math.sin(ts * 0.25); const c = car0(); return { p: V3(c.x + 3.6 + Math.sin(a) * 0.5, 0.75, c.z + 3.0), t: V3(c.x + 1.3, 0.55, c.z + 0.5), fov: 36, sx: -0.18, sy: 0 }; },
+  tags: [['tg1', () => { const s = S.cars[0].struts[0]; return s.topW ? CWd(s.topW.x, s.topW.y - 0.06, s.zz + 0.06) : V3(); }], ['tg2', () => { const s = S.cars[0].struts[0]; return s.botW ? CWd(s.botW.x, s.botW.y + 0.1, s.zz + 0.05) : V3(); }],
+    ['tg3', () => CWd(-0.3, 1.45, 0)], ['tg4', () => CWd(1.35, 0.15, 0.95)]],
+  tagVis(k) { return { tg1: k >= 1, tg2: k >= 2, tg3: true, tg4: true }; }
+});
+function rigScene(o) {
+  return Object.assign({
+    steps: 0, ts: 0.6, tg: { car: 0, shell: 1, susp: 0, rig: 1, ext: 0 },
+    enter() { rigEnter(this); if (this.en2) this.en2(); }, leave() { const r = S.rig; r.aArrows = 0; r.aKin = 0; if (this.lv2) this.lv2(); }
+  }, o);
+}
+function rigEnter(sc) {
+  if (!S.prevRig) { const cx = S.sims[0].x + 10; S.rigX = 23 + 80 * Math.round((cx - 23) / 80); }
+  const R = S.rg; R.active = true; if (sc.mode !== 'keep') { R.mode = 'sdof'; R.sd.reset(); R.rec.clear(); R.hold = 0; R.qc.c = 1000; }
+  S.rig.root.position.set(S.rigX, 0.28, 0);
+}
+SC.push(rigScene({ // 04 1자유도 모델
+  ui: 'u4', steps: 2, ts: 0.6, tg: { car: 0, rig: 1, ext: 0 },
+  en2() { S.rig.aArrows = 0; }, onStep(k) { S.rig.aArrows = k >= 1 ? 1 : 0; },
+  cam(ts) { return orb(rigC(), 3.7, 0.5 + 0.12 * Math.sin(ts * 0.3), 1.45, 34, -0.2, 0.06); },
+  tags: [['tg5', () => RWd(0.46, 1.23)], ['tg6', () => RWd(-0.3, (1.23 + 0.52) / 2 + 0.1, 0.1)], ['tg7', () => RWd(0.3, (1.23 + 0.52) / 2 + 0.1)], ['tg8', () => RWd(-0.62, 1.23)],
+    ['tg16', () => RWd(-0.22, (S.rig.bodyY || 1.23) - 0.13 + Math.max(0.08, Math.min(0.9, Math.abs(-KS * S.rg.sd.x * 1.9e-4))) * Math.sign(-S.rg.sd.x || 1), 0.05)], ['tg17', () => RWd(0.22, (S.rig.bodyY || 1.23) - 0.13 + 0.12 * Math.sign(-S.rg.sd.v || 1), 0.05)]],
+  tagVis(k) { return { tg5: true, tg6: true, tg7: true, tg8: true, tg16: k >= 1, tg17: k >= 1 }; }
+}));
+SC.push(rigScene({ // 05 감쇠 진동
+  ui: 'u5', steps: 4, ts: 0.6, tg: { car: 0, rig: 1, ext: 0 }, tags: [['tg8', () => RWd(-0.62, 1.23)]], tagVis() { return { tg8: true }; },
+  cam(ts) { return orb(rigC(), 6.4, 0.45 + 0.1 * Math.sin(ts * 0.3), 1.5, 34, -0.255, 0.215, -0.16); }
+}));
+SC.push(rigScene({ // 06 미분
+  ui: 'u6', steps: 3, ts: 0.6, tg: { car: 0, rig: 1, ext: 0 },
+  en2() { S.rig.aKin = 0; }, onStep(k) { S.rig.aKin = k >= 2 ? 1 : 0; },
+  cam(ts) { return orb(rigC(), 6.0, 0.45 + 0.1 * Math.sin(ts * 0.3), 1.5, 34, -0.255, 0.0, -0.17); },
+  tags: [['tg18', () => RWd(0.5, (S.rig.bodyY || 1.23) + Math.max(0.1, Math.min(0.9, S.rg.sd.v * 0.45)) * (S.rg.sd.v >= 0 ? 1 : -1) + 0.0, 0.32)], ['tg19', () => RWd(-0.5, (S.rig.bodyY || 1.23) + Math.max(0.1, Math.min(0.9, Math.abs(S.rg.sd.a * 0.045))) * (S.rg.sd.a >= 0 ? 1 : -1), 0.32)]],
+  tagVis(k) { return { tg18: k >= 2, tg19: k >= 3 }; }
+}));
+SC.push(rigScene({ // 07 소산 동력
+  ui: 'u7', steps: 3, ts: 0.6, tg: { car: 0, rig: 1, ext: 0 },
+  cam(ts) { const c = RWd(0.22, 0.95, 0); return orb(c, 2.9, 0.55 + 0.08 * Math.sin(ts * 0.3), 1.2, 34, -0.2, 0.02, 0); },
+  tags: [['tg20', () => RWd(0.45, (1.23 + 0.52) / 2, 0.1)], ['tg7', () => RWd(0.3, (1.23 + 0.52) / 2 + 0.28)]], tagVis() { return { tg20: true, tg7: true }; }
+}));
+SC.push(rigScene({ // 08 정적분
+  ui: 'u8', steps: 3, ts: 0.6, tg: { car: 0, rig: 1, ext: 0 },
+  cam(ts) { return orb(rigC(), 7.4, 0.4 + 0.08 * Math.sin(ts * 0.3), 1.5, 34, -0.265, 0.24, -0.05); },
+  en2() { S.rg.cycle = 6.5; }
+}));
+SC.push(rigScene({ // 09 쿼터카
+  ui: 'u9', steps: 3, ts: 0.4, mode: 'keep', tg: { car: 0, rig: 1, ext: 0 },
+  en2() { const R = S.rg; if (S.prevScene !== 9 && S.prevScene !== 10) { R.mode = 'sdof'; R.sd.reset(); R.rec.clear(); } S.tg.ext = S.step >= 1 ? 1 : 0; },
+  onStep(k) { S.tg.ext = k >= 1 ? 1 : 0; },
+  cam(ts) { const e = S.cur.ext; return orb(rigC(), 3.7 + 1.6 * e, 0.35 + 0.1 * Math.sin(ts * 0.3), 1.45 - 0.3 * e, 36, -0.2, 0.0, -0.1 * e); },
+  tags: [['tg9', () => RWd(0.46, 1.23)], ['tg10', () => RWd(0.52, 0.52)], ['tg11', () => RWd(-0.2, (0.52 + (S.rg.qc.y * 0 + 0.1)) / 2 - 0.1, 0.2)], ['tg12', () => RWd(-1.3, S.rg.qc.y + 0.12)]],
+  tagVis(k) { return { tg9: true, tg10: k >= 1, tg11: k >= 1, tg12: k >= 1 }; }
+}));
+SC.push({ // 10 2자유도 에너지
+  ui: 'u10', steps: 2, ts: 0.6, tg: { car: 1, shell: 0.22, susp: 1 },
+  enter() { const c = S.sims[0]; c.qf.E = 0; c.qr.E = 0; S.rec0.clear(); S.rdT = 0; },
+  cam(ts) { const a = 0.15 * Math.sin(ts * 0.2); const c = car0(); return { p: V3(c.x + 1.6 + Math.sin(a) * 0.6, 0.85, c.z + 4.6), t: V3(c.x + 1.2, 0.55, c.z + 0.6), fov: 38, sx: -0.2, sy: 0.04 }; },
+  tags: [['tg20', () => { const s = S.cars[0].struts[0]; return s.topW ? CWd(s.topW.x + 0.1, (s.topW.y + s.botW.y) / 2, s.zz + 0.1) : V3(); }]], tagVis() { return { tg20: true }; }
+});
+SC.push({ // 11 감쇠계수 비교
+  ui: 'u11', steps: 3, ts: 0.7, tg: { car: 1, cars3: 1, shell: 1, susp: 0 }, three: true,
+  enter() {
+    const c0 = S.sims[0], base = 52 - HW - 15, x = base + 80 * Math.round((c0.x - base) / 80);
+    const cs = [1800, 400, 6000]; const slider = +$('c11').value; cs[0] = slider;
+    S.sims.forEach((c, i) => { c.c = cs[i]; c.active = true; c.reset(x); }); S.rec0.clear();
+  },
+  leave() { S.sims[1].active = S.sims[2].active = false; },
+  cam(ts) { const c = car0(); return { p: V3(c.x + 13.5, 1.5 + 0.2 * Math.sin(ts * 0.25), c.z + 3.4), t: V3(c.x - 2, 0.7, c.z - 0.4), fov: 40, sx: 0, sy: -0.16 }; },
+  tags: [['tg13', () => CWd(-0.4, 1.7, 0, 1)], ['tg14', () => CWd(-0.4, 1.7, 0, 0)], ['tg15', () => CWd(-0.4, 1.7, 0, 2)]], tagVis() { return { tg13: true, tg14: true, tg15: true }; }
+});
+SC.push({ // 12 활용
+  ui: 'u12', steps: 4, ts: 1, tg: { car: 1, shell: 0.16, susp: 1 },
+  cam(ts) { const c = car0(), a = 0.9 + ts * 0.12; return { p: V3(c.x + Math.sin(a) * 6.4, 1.5 + 0.3 * Math.sin(ts * 0.2), c.z + Math.cos(a) * 6.4), t: V3(c.x, 0.65, c.z), fov: 38, sx: -0.22, sy: 0.02 }; }
+});
+SC.push({ // 13 결론
+  ui: 'u13', steps: 1, ts: 1, tg: { car: 1, shell: 1, susp: 0 }, noWrap: true,
+  enter() { const c = S.sims[0]; BOOM.reset(); S.v = 9; if (S.prevScene !== 13) { const nx = ((c.x % 80) + 80) % 80 - 90; const dx = nx - c.x; c.x += dx; c.reset(nx); CAM.from && (CAM.from.pos.x += dx, CAM.from.tgt.x += dx); S.fixX = nx; } $('u13').classList.remove('fin'); S.fin = false; },
+  leave() { BOOM.reset(); S.v = 9; },
+  onStep(k) { $('u13').classList.toggle('fin', k >= 1); if (k < 1 && BOOM.fired) BOOM.reset(); },
+  upd(dt) { const c = S.sims[0]; if (c.active) { const xs = S.fixX - 9 + S.ts * 0.6 + 16; S.v = clamp(0.9 * (xs - c.x), 0, 9); } else S.v = 0; BOOM.update(dt); },
+  cam(ts) { const x = S.fixX, bz = BOOM.fired ? sstep(0, 1.6, BOOM.rt) : 0, px = x - 9 + ts * 0.6 - 4 * bz; return { p: V3(px, 1.35 + 0.05 * Math.sin(ts * 0.3), 2.2), t: V3(px + 14 + 4 * bz, 0.9 + 0.8 * bz, 0), fov: 36 + 7 * bz, sx: 0, sy: -0.05 }; }
+});
+
+/* ===== 장면별 그래프 ===== */
+const PL = {}; const ECUR = {};
+function initPlots() {
+  const yf = d => v => v.toFixed(d);
+  PL.p5 = new Plot('p5', { xmin: 0, xmax: 6, ymin: -0.12, ymax: 0.12, xlab: 't [s]', fy: yf(2), yn: 4 });
+  PL.p6a = new Plot('p6a', { xmin: 0, xmax: 6, ymin: -0.12, ymax: 0.12, fy: yf(2), yn: 2, b: 8 });
+  PL.p6b = new Plot('p6b', { xmin: 0, xmax: 6, ymin: -0.7, ymax: 0.7, fy: yf(1), yn: 2, b: 8 });
+  PL.p6c = new Plot('p6c', { xmin: 0, xmax: 6, ymin: -7.5, ymax: 7.5, fy: yf(0), yn: 2, xlab: 't [s]' });
+  PL.p7 = new Plot('p7', { xmin: 0, xmax: 6, ymin: 0, ymax: 350, fy: yf(0), yn: 3, xlab: 't [s]' });
+  PL.p8a = new Plot('p8a', { xmin: 0, xmax: 6, ymin: 0, ymax: 350, fy: yf(0), yn: 3, b: 8 });
+  PL.p8b = new Plot('p8b', { xmin: 0, xmax: 6, ymin: 0, ymax: 95, fy: yf(0), yn: 4, xlab: 't [s]' });
+  PL.p9 = new Plot('p9', { xmin: -6, xmax: 0, ymin: -80, ymax: 160, fy: yf(0), yn: 3, xlab: 't [s]', fx: v => v });
+  PL.p10a = new Plot('p10a', { xmin: -8, xmax: 0, ymin: -1.5, ymax: 1.5, fy: yf(1), yn: 2, b: 6, fx: v => v });
+  PL.p10b = new Plot('p10b', { xmin: -8, xmax: 0, ymin: 0, ymax: 1400, fy: yf(0), yn: 2, b: 6, fx: v => v });
+  PL.p10c = new Plot('p10c', { xmin: -8, xmax: 0, ymin: 0, ymax: 200, fy: yf(0), yn: 2, xlab: 't [s]', fx: v => v });
+  PL.p11 = new Plot('p11', { xmin: -6, xmax: 0, ymin: -80, ymax: 80, fy: yf(0), yn: 4, xlab: 't [s]', fx: v => v });
+  // 감쇠계수별 E(t) 사전 계산
+  for (const c of [400, 1000, 4000]) { const q = new PH.SDOF({ c }), a = []; for (let i = 0; i <= 300; i++) { a.push(q.E); for (let k = 0; k < 10; k++) q.step(0.002); } ECUR[c] = a; }
+}
+const eAt = (c, t) => { const a = ECUR[c], i = Math.min(299, Math.floor(t / 0.02)), f = t / 0.02 - i; return a[i] + (a[i + 1] - a[i]) * f; };
+const setTxt = (id, h) => { const e = $(id); if (e._h !== h) { e.innerHTML = h; e._h = h; } };
+const tNowOf = R => R.rec.n ? R.rec.last('t') : 0;
+
+function draw5() {
+  const P = PL.p5, R = S.rg, pp = S.pp, k = S.step, o = P.o;
+  o.xmax = k >= 4 ? 3 : 6; P.begin();
+  if (k >= 4) {
+    P.fn(t => PH.xAny(8, 0.25, 0.1, t), 0, 3, 240, GC.cy, 3.4); P.fn(t => PH.xAny(8, 1, 0.1, t), 0, 3, 240, '#fff', 3); P.fn(t => PH.xAny(8, 2, 0.1, t), 0, 3, 240, GC.am, 3);
+    P.text('ζ=0.25  부족감쇠', P.X(0.45), P.Y(-0.085), GC.cy); P.text('ζ=1  임계감쇠', P.X(1.5), P.Y(0.022), '#fff'); P.text('ζ=2  과도감쇠', P.X(1.55), P.Y(0.056), GC.am);
+    setTxt('p5cap', '감쇠비에 따른 x(t)'); setTxt('p5txt', 'ζ가 1보다 작으면 출렁이고, 1 이상이면 출렁임 없이 제자리로 돌아온다.');
+  } else {
+    if (k >= 1) P.fn(t => pp.A * Math.cos(pp.wd * t + pp.phi), 0, 6, 300, 'rgba(46,230,210,.6)', 2, { dash: [7, 6] });
+    if (k >= 2) { P.fn(t => pp.A * Math.exp(-pp.lam * t), 0, 6, 200, GC.am, 2.6); P.fn(t => -pp.A * Math.exp(-pp.lam * t), 0, 6, 200, GC.am, 2.6); }
+    P.rec(R.rec, 't', 'x', GC.cy, k >= 3 ? 4.2 : 2.8); if (R.rec.n) P.dot(R.rec.last('t'), R.rec.last('x'), GC.cy, 6);
+    setTxt('p5cap', 'x(t) · 변위 [m]');
+    setTxt('p5txt', ['눌렀다 놓으면 출렁이면서 점점 작아진다.', '<span class="cy">cos(ω<sub>d</sub>t+φ)</span> : 물체가 위아래로 반복해서 움직이는 부분이다.', '<span class="am">e<sup>−λt</sup></span> : 시간이 지날수록 진폭을 줄이는 부분이다.', '두 함수가 <b>곱해지면</b> 진동이 반복되지만 진폭은 점차 작아진다.'][k]);
+  }
+  P.end();
+}
+function draw6() {
+  const R = S.rg, k = S.step, pp = S.pp, t = tNowOf(R), ps = [['p6a', 'x', '#2ee6d2', 'x(t)  [m]'], ['p6b', 'v', '#ffffff', 'v(t) = dx/dt  [m/s]'], ['p6c', 'a', '#ffb454', 'a(t) = d²x/dt²  [m/s²]']];
+  ps.forEach(([id, key, col, lab], i) => {
+    const P = PL[id]; P.begin();
+    if (k >= 2) for (let j = 1; j <= 9; j++) P.vline(j * Math.PI / pp.wd, 'rgba(46,230,210,.28)', [4, 7], 1.2);
+    P.rec(R.rec, 't', key, col, 3.2);
+    if (R.rec.n) { const val = R.rec.last(key); P.vline(t, 'rgba(255,255,255,.35)', null, 1.2); P.dot(t, val, col, 6);
+      const slope = key === 'x' ? R.rec.last('v') : key === 'v' ? R.rec.last('a') : null;
+      if ((key === 'x' && k >= 1) || (key === 'v' && k >= 3)) { const c = P.ctx; c.beginPath(); c.moveTo(P.X(t - 0.4), P.Y(val - 0.4 * slope)); c.lineTo(P.X(t + 0.4), P.Y(val + 0.4 * slope)); c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 2; c.stroke(); } }
+    P.text(lab, P.o.l + 10, 18, col, 'left', 18); P.end();
+  });
+}
+function draw7() {
+  const P = PL.p7, R = S.rg, t = tNowOf(R); P.begin(); P.area(R.rec, 't', 'P', 'rgba(255,180,84,.16)', t); P.rec(R.rec, 't', 'P', GC.am, 3.2);
+  if (R.rec.n) P.dot(t, R.rec.last('P'), GC.am, 6); P.end();
+  setTxt('tg20t', 'P = ' + Math.round(R.sd.P) + ' W');
+}
+function draw8() {
+  const R = S.rg, t = tNowOf(R), k = S.step, pp = S.pp, c = 1000, f = tt => c * Math.pow(PH.vUnder(pp, tt), 2), dt = k >= 1 ? 0.02 : 0.1;
+  let P = PL.p8a; P.begin(); const nb = Math.floor(t / dt + 1e-9); P.bars(0, nb * dt, dt, f, 'rgba(255,180,84,.34)'); P.rec(R.rec, 't', 'P', GC.am, 3); if (R.rec.n) P.dot(t, R.rec.last('P'), GC.am, 6); P.end();
+  let sum = 0; for (let i = 0; i < nb; i++) sum += f(i * dt) * dt;
+  setTxt('e8sum', sum.toFixed(1)); $('e8sum').parentNode.firstChild.nodeType; 
+  P = PL.p8b; P.begin(); P.hline(80, 'rgba(255,180,84,.7)', [8, 6], 1.6); P.text('½kx₀² = 80 J', P.X(4.0), P.Y(86), GC.am, 'left', 17);
+  if (k >= 3) { P.fn(tt => eAt(400, tt), 0, 6, 200, 'rgba(46,230,210,.9)', 2.2, { dash: [7, 6] }); P.fn(tt => eAt(4000, tt), 0, 6, 200, 'rgba(255,255,255,.9)', 2.2, { dash: [3, 5] }); P.text('c=400', P.X(1.9), P.Y(48), GC.cy); P.text('c=4000', P.X(0.1), P.Y(66), '#fff'); P.text('c=1000', P.X(1.35), P.Y(86), GC.am); }
+  P.rec(R.rec, 't', 'E', GC.am, 3.6); if (R.rec.n) P.dot(t, R.rec.last('E'), GC.am, 6.5);
+  P.text('E = ' + (R.rec.n ? R.rec.last('E') : 0).toFixed(1) + ' J', P.o.l + 14, 30, GC.am, 'left', 22); P.end();
+  if (k >= 3) { setTxt('e8c1', eAt(400, 1).toFixed(1)); setTxt('e8c2', eAt(1000, 1).toFixed(1)); setTxt('e8c3', eAt(4000, 1).toFixed(1)); }
+}
+function draw9() {
+  const P = PL.p9, R = S.rg, tn = R.recQ.n ? R.recQ.last('t') : 0; P.begin(); const o = { toff: tn, scale: 1000 };
+  P.hline(0, 'rgba(160,210,230,.3)');
+  P.rec(R.recQ, 't', 'y', GC.am, 2.8, o); P.rec(R.recQ, 't', 'xu', '#ffffff', 2.4, o); P.rec(R.recQ, 't', 'xs', GC.cy, 3.4, o);
+  P.text('y 도로', P.o.l + 10, 18, GC.am, 'left', 16); P.text('x_u 바퀴', P.o.l + 90, 18, '#fff', 'left', 16); P.text('x_s 차체', P.o.l + 190, 18, GC.cy, 'left', 16); P.end();
+}
+let _rd = 0;
+function draw10() {
+  const R = S.rec0, c = S.sims[0].qf, tn = S.simT, o = { toff: tn };
+  let P = PL.p10a; P.begin(); P.rec(R, 't', 'vrel', '#fff', 2.6, o); P.end();
+  P = PL.p10b; P.begin(); if (S.step >= 2) P.area(R, 't', 'P', 'rgba(255,180,84,.22)', 1e9, tn - 8 - 0.5 + 0); P.rec(R, 't', 'P', GC.am, 2.6, o); P.end();
+  if (S.step >= 2) { const Pc = PL.p10c; Pc.o.ymax += (Math.max(120, c.E * 1.25) - Pc.o.ymax) * 0.08; Pc.begin(); Pc.rec(R, 't', 'E', GC.am, 3.2, o); Pc.end(); }
+  _rd++; if (_rd % 4 === 0) { setTxt('r10a', c.vrel.toFixed(3) + ' m/s'); setTxt('r10b', Math.round(c.P) + ' W'); setTxt('r10c', c.E.toFixed(1) + ' J'); setTxt('tg20t', 'P = ' + Math.round(c.P) + ' W'); }
+}
+function draw11() {
+  const P = PL.p11, tn = S.simT; P.begin(); const o = { toff: tn, scale: 1000 }; P.hline(0, 'rgba(160,210,230,.3)');
+  P.rec(S.sims[1].rec, 't', 'xs', '#cfe9f5', 2.4, o); P.rec(S.sims[2].rec, 't', 'xs', GC.cy, 2.4, o); P.rec(S.sims[0].rec, 't', 'xs', GC.am, 3.4, o); P.end();
+  const refs = [9, 16, 45];
+  S.sims.forEach((c, i) => { const vals = [Math.sqrt(c.m.a), Math.sqrt(c.m.t) * 1000, Math.sqrt(c.m.s) * 1000], ids = ['a', 'b', 'c'], idx = [1, 0, 2][i];
+    vals.forEach((v, j) => { const w = Math.min(100, v / refs[j] * 100); $('m' + idx + ids[j]).style.width = w.toFixed(0) + '%'; if (_rd % 5 === 0) $('n' + idx + ids[j]).textContent = v.toFixed(v < 10 ? 1 : 0); }); });
+  _rd++;
+}
+function bindDraw() {
+  SC[4].draw = draw5; SC[5].draw = draw6; SC[6].draw = draw7; SC[7].draw = draw8; SC[8].draw = draw9; SC[9].draw = draw10; SC[10].draw = draw11;
+}
+
+/* ===== 13장 · 자동차 폭발 연출 ===== */
+const BOOM = {
+  fired: false, wait: 0, rt: 0, grp: null, parts: [], fx: [], emb: null, light: null, shake: 0, sT: 0, kT: 0, clk: 0, clkT: 0, bx: 0, body: null,
+  reset() {
+    if (this.grp) { scene.remove(this.grp); this.grp = null; }
+    if (this.light) { scene.remove(this.light); this.light = null; }
+    this.parts = []; this.fx = []; this.emb = null; this.fired = false; this.wait = 0; this.rt = 0; this.shake = 0; this.body = null;
+    if (S.bloom) S.bloom.strength = 0.5;
+    const f = $('flash'); if (f) f.style.opacity = 0;
+    if (S.sims && S.sims[0]) S.sims[0].active = true;
+    if (S.tg) S.tg.car = 1;
+  },
+  fx1(o) { // 스프라이트 효과 추가
+    const m = new T.SpriteMaterial({ map: this.gt, color: o.col, transparent: true, depthWrite: false, blending: o.add ? T.AdditiveBlending : T.NormalBlending, opacity: o.op });
+    const s = new T.Sprite(m); s.position.copy(o.p); s.scale.setScalar(o.s0); this.grp.add(s);
+    this.fx.push({ s, v: o.v, g: o.g || 0, t: 0, life: o.life, s0: o.s0, s1: o.s1, op: o.op });
+  },
+  fire() {
+    const T3 = T, c = S.sims[0], car = S.cars[0], R = Math.random, rn = (a, b) => a + (b - a) * R();
+    this.fired = true; this.rt = 0; this.bx = c.x; const bx = c.x; this.gt = glowTexture();
+    c.active = false; S.tg.car = 0; S.cur.car = 0; S.snd && S.snd.boom();
+    this.grp = new T.Group(); scene.add(this.grp);
+    this.light = new T.PointLight(0xff8a3a, 80, 46); this.light.position.set(bx - 1.5, 2.2, 0); scene.add(this.light);
+    // ---- 재질
+    const bm = {
+      paint: new T.MeshStandardMaterial({ color: lin(0x1d3a52), metalness: 0.75, roughness: 0.35, envMapIntensity: 1.4 }),
+      burnt: new T.MeshStandardMaterial({ color: lin(0x10181e), metalness: 0.4, roughness: 0.8 }),
+      glass: new T.MeshStandardMaterial({ color: lin(0x1b4a58), metalness: 0.3, roughness: 0.1, envMapIntensity: 1.8 }),
+      tire: new T.MeshStandardMaterial({ color: lin(0x0b1014), roughness: 0.85 }),
+      rim: new T.MeshStandardMaterial({ color: lin(0x9fd0d6), roughness: 0.25, metalness: 1, envMapIntensity: 1.3 }),
+      cy: new T.MeshBasicMaterial({ color: lin(COL.cy).multiplyScalar(2.2) }),
+      am: new T.MeshBasicMaterial({ color: lin(COL.am).multiplyScalar(2.2) }),
+      hot: new T.MeshBasicMaterial({ color: lin(0xff7a2a).multiplyScalar(2.6) }),
+      head: new T.MeshBasicMaterial({ color: lin(0xdff8ff).multiplyScalar(3) }),
+      tail: new T.MeshBasicMaterial({ color: lin(0xff4a3d).multiplyScalar(2.6) }),
+      spring: new T.MeshStandardMaterial({ color: lin(COL.cy), emissive: lin(COL.cy), emissiveIntensity: 0.7, roughness: 0.3, metalness: 0.6 }),
+      rod: new T.MeshStandardMaterial({ color: lin(0xe8f3f9), roughness: 0.2, metalness: 1 }),
+      line: new T.LineBasicMaterial({ color: lin(COL.cy).multiplyScalar(1.3) })
+    };
+    const edge = (m, g) => { m.add(new T.LineSegments(new T.EdgesGeometry(g), bm.line)); return m; };
+    const blast = (sp, y0, y1) => { const th = rn(0, 6.283), hs = sp * rn(0.5, 1.2); const cx = Math.cos(th); return V3(cx * hs * (cx < 0 ? 0.22 : 0.75), rn(y0, y1), Math.sin(th) * hs * 0.95); };
+    const add = (obj, lp, o) => {
+      const w = new T.Group(); w.add(obj); w.position.set(bx + lp[0], lp[1], lp[2]); this.grp.add(w);
+      const p = Object.assign({ o: w, v: blast(8, 5, 12), w: V3(rn(-9, 9), rn(-9, 9), rn(-9, 9)), r: 0.2, rr: 0.1, e: 0.45, st: 0, flat: true }, o || {}); this.parts.push(p); return p;
+    };
+    // ---- 차체(뒤집혀 날아감)
+    const g1 = car.body.children[0].geometry, bodyM = new T.Mesh(g1, bm.paint); bodyM.position.y = -0.65;
+    const bg = new T.Group(); bg.add(bodyM); const bp = add(bg, [0, 0.65, 0], { v: V3(rn(1, 3), 13.5, rn(-2, 2)), w: V3(2.6, 0.9, 3.4), r: 0.55, rr: 0.35, e: 0.35 }); this.body = bp;
+    // 지붕(유리 캐빈)
+    add(edge(new T.Mesh(new T.BoxGeometry(1.6, 0.42, 1.3), bm.glass), new T.BoxGeometry(1.6, 0.42, 1.3)), [-0.2, 1.2, 0], { v: V3(rn(-3, 4), 15, rn(-5, 5)), w: V3(4, 2, 7), r: 0.4, rr: 0.21 });
+    // 타이어 4개
+    const wg = new T.CylinderGeometry(0.33, 0.33, 0.24, 24); wg.rotateX(Math.PI / 2); const rg = new T.CylinderGeometry(0.2, 0.2, 0.26, 8); rg.rotateX(Math.PI / 2);
+    [[1.35, 0.85, V3(9, 6, 3)], [1.35, -0.85, V3(4, 9, -8)], [-1.35, 0.85, V3(-5, 8, 4.5)], [-1.35, -0.85, V3(-2, 14, -3)]].forEach(([x, z, v]) => {
+      const g = new T.Group(); g.add(new T.Mesh(wg, bm.tire), new T.Mesh(rg, bm.rim));
+      add(g, [x, 0.33, z], { v, w: V3(rn(-2, 2), rn(-2, 2), rn(14, 22) * (R() < 0.5 ? -1 : 1)), r: 0.34, rr: 0.12, e: 0.55, wheel: true });
+    });
+    // 휠캡 (동전처럼 통통)
+    for (let i = 0; i < 2; i++) { const hc = new T.Mesh(new T.CylinderGeometry(0.22, 0.22, 0.03, 20), bm.rim); add(hc, [1.35, 0.4, i ? 0.9 : -0.9], { v: blast(12, 6, 11), w: V3(rn(8, 14), rn(-4, 4), rn(8, 14)), r: 0.2, rr: 0.015, e: 0.72 }); }
+    // 판넬들
+    [[1.3, 0.06, 1.5, 1.3, 0.95], [0.9, 0.06, 1.4, -1.5, 0.95], [1.1, 0.7, 0.06, 0.2, 0.7, 0.95], [1.1, 0.7, 0.06, 0.2, 0.7, -0.95], [0.14, 0.28, 1.8, 2.25, 0.5], [0.14, 0.28, 1.8, -2.25, 0.5]].forEach(a => {
+      const gg = new T.BoxGeometry(a[0], a[1], a[2]), z = a[5] === undefined ? 0 : a[5], m = edge(new T.Mesh(gg, bm.paint), gg);
+      add(m, [a[3], a[4] === undefined ? 0.7 : a[4], z], { v: blast(10, 6, 13), w: V3(rn(-10, 10), rn(-10, 10), rn(-10, 10)), r: 0.3, rr: Math.min(a[0], a[1], a[2]) / 2 + 0.02 });
+    });
+    // 헤드라이트·테일램프 (튀어나온 눈알처럼)
+    [-0.62, 0.62].forEach(z => { add(new T.Mesh(new T.SphereGeometry(0.13, 14, 10), bm.head), [2.1, 0.67, z], { v: blast(11, 5, 10), r: 0.13, rr: 0.13, e: 0.8 }); add(new T.Mesh(new T.BoxGeometry(0.06, 0.1, 0.5), bm.tail), [-2.2, 0.78, z], { v: blast(10, 5, 11), r: 0.1, rr: 0.05 }); });
+    // 스프링(보잉) · 댐퍼 · 엔진 · 핸들 · 머플러
+    const sg = springGeo(0.41, 0.058, 7, 0.0085), dg = new T.CylinderGeometry(0.03, 0.03, 0.4, 10);
+    for (let i = 0; i < 4; i++) { add(new T.Mesh(sg, bm.spring), [i < 2 ? 1.35 : -1.35, 0.7, i % 2 ? 0.6 : -0.6], { v: blast(9, 7, 14), w: V3(rn(-6, 6), rn(-6, 6), rn(-6, 6)), r: 0.22, rr: 0.07, e: 0.7, spring: true }); add(new T.Mesh(dg, bm.rod), [i < 2 ? 1.3 : -1.3, 0.6, i % 2 ? 0.6 : -0.6], { v: blast(10, 6, 12), r: 0.2, rr: 0.03 }); }
+    const eg = new T.BoxGeometry(0.75, 0.5, 0.6); add(edge(new T.Mesh(eg, bm.burnt), eg), [1.6, 0.6, 0], { v: V3(rn(2, 5), 16, rn(-2, 2)), w: V3(3, 2, 4), r: 0.35, rr: 0.25, e: 0.3 });
+    add(new T.Mesh(new T.TorusGeometry(0.18, 0.025, 8, 20), bm.burnt), [0.4, 0.95, 0.35], { v: blast(9, 8, 13), w: V3(rn(8, 12), rn(-5, 5), rn(-5, 5)), r: 0.18, rr: 0.03, e: 0.6 });
+    const xg = new T.CylinderGeometry(0.04, 0.04, 1.3, 8); xg.rotateZ(Math.PI / 2); add(new T.Mesh(xg, bm.rim), [-2, 0.3, -0.4], { v: blast(10, 7, 13), w: V3(0, rn(-8, 8), rn(10, 16)), r: 0.65, rr: 0.04, e: 0.5 });
+    // 잔 파편
+    const mats = [bm.paint, bm.paint, bm.burnt, bm.cy, bm.am, bm.hot];
+    for (let i = 0; i < 70; i++) { const s = rn(0.08, 0.3), gg = i % 3 ? new T.BoxGeometry(s, s * rn(0.2, 0.9), s * rn(0.4, 1.4)) : new T.TetrahedronGeometry(s * 0.7); const m = new T.Mesh(gg, mats[(R() * mats.length) | 0]); add(m, [rn(-2, 2), rn(0.3, 1.2), rn(-0.8, 0.8)], { v: blast(rn(4, 11), 3, 14), w: V3(rn(-16, 16), rn(-16, 16), rn(-16, 16)), r: s * 0.5, rr: s * 0.25, e: rn(0.3, 0.65), flat: false }); }
+    // ---- 화염구 · 연기 · 충격파
+    const P0 = V3(bx - 0.5, 0.9, 0);
+    this.fx1({ p: P0.clone(), v: V3(), s0: 4, s1: 22, life: 0.45, col: lin(0xffffff).multiplyScalar(3), add: true, op: 1 });
+    for (let i = 0; i < 20; i++) { const th = rn(0, 6.283), sp = rn(3, 10); this.fx1({ p: P0.clone().add(V3(rn(-1, 1), rn(-0.4, 0.8), rn(-1, 1))), v: V3(Math.cos(th) * sp * 0.6, rn(0, 5), Math.sin(th) * sp * 1.2), g: 3, s0: rn(1.5, 3), s1: rn(7, 13), life: rn(0.8, 1.6), col: lin(i % 3 ? 0xff8a2a : 0xffd070).multiplyScalar(2.2), add: true, op: 0.9 }); }
+    for (let i = 0; i < 22; i++) { const th = rn(0, 6.283), sp = rn(1, 6); this.fx1({ p: P0.clone().add(V3(rn(-1, 1), rn(0, 1), rn(-1, 1))), v: V3(Math.cos(th) * sp * 0.6, rn(1.5, 5), Math.sin(th) * sp * 1.3), g: -0.5, s0: rn(1.5, 3), s1: rn(6, 11), life: rn(2.4, 4.2), col: lin(0x1b2a33), add: false, op: 0.62 }); }
+    const rm = new T.MeshBasicMaterial({ color: lin(0xffc27a).multiplyScalar(2), transparent: true, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending, opacity: 1 });
+    this.ring = new T.Mesh(new T.RingGeometry(0.86, 1, 64), rm); this.ring.position.set(bx - 0.5, 0.9, 0); this.ring.rotation.y = Math.PI / 2; this.grp.add(this.ring);
+    this.gring = new T.Mesh(new T.RingGeometry(0.88, 1, 64), rm.clone()); this.gring.rotation.x = -Math.PI / 2; this.gring.position.set(bx - 0.5, 0.05, 0); this.grp.add(this.gring);
+    // ---- 불티
+    const N = 260, pos = new Float32Array(N * 3); this.ev = []; for (let i = 0; i < N; i++) { pos[i * 3] = P0.x; pos[i * 3 + 1] = P0.y; pos[i * 3 + 2] = 0; this.ev.push(blast(rn(4, 20), 2, 16)); }
+    const eg2 = new T.BufferGeometry(); eg2.setAttribute('position', new T.BufferAttribute(pos, 3));
+    this.emb = new T.Points(eg2, new T.PointsMaterial({ size: 0.34, map: this.gt, color: lin(0xffa040).multiplyScalar(2.2), transparent: true, depthWrite: false, blending: T.AdditiveBlending })); this.emb.frustumCulled = false; this.grp.add(this.emb);
+    this.grp.traverse(o => { o.frustumCulled = false; });
+  },
+  update(dt) {
+    if (S.step >= 1 && !this.fired) { this.wait += dt; if (this.wait > 1.5) this.fire(); }
+    if (!this.fired) return;
+    this.rt += dt; const rt = this.rt, slow = rt < 0.14 ? 0.04 : rt < 1.3 ? 0.42 : Math.min(1, 0.42 + (rt - 1.3) * 0.7), h = dt * slow;
+    $('flash').style.opacity = Math.pow(Math.max(0, 1 - rt / 0.75), 1.6).toFixed(3);
+    this.shake = 0.5 * Math.exp(-rt * 3); if (S.bloom) S.bloom.strength = 0.5 + 1.0 * Math.exp(-rt * 1.5);
+    this.light.intensity = 8 + 72 * Math.exp(-rt * 2.1);
+    this.clkT += h; if (this.clkT > 0.12) { this.clkT = 0; this.clk = 0; }
+    // 파편
+    for (const p of this.parts) {
+      if (p.st === 2) continue; const o = p.o;
+      if (p.st === 1) { // 눕는 중
+        o.quaternion.slerp(p.qT, 1 - Math.exp(-h * 9)); o.position.y += (p.rr - o.position.y) * (1 - Math.exp(-h * 9));
+        if (o.quaternion.angleTo(p.qT) < 0.02) { o.quaternion.copy(p.qT); o.position.y = p.rr; p.st = 2; } continue;
+      }
+      p.v.y -= 9.8 * h; o.position.addScaledVector(p.v, h);
+      if (p.roll) { // 굴러가는 바퀴
+        const sp = Math.hypot(p.v.x, p.v.z); p.v.x *= Math.exp(-0.3 * h); p.v.z *= Math.exp(-0.3 * h); o.position.y = 0.33;
+        if (sp > 0.5) { const ax = V3(-p.v.z / sp, 0, p.v.x / sp); p.ang -= sp / 0.33 * h; o.quaternion.setFromUnitVectors(V3(0, 0, 1), ax).multiply(new T.Quaternion().setFromAxisAngle(V3(0, 0, 1), p.ang)); }
+        else { p.qT = new T.Quaternion().setFromUnitVectors(V3(0, 0, 1), V3(0, 1, 0)); p.roll = false; p.st = 1; p.rr = 0.12; }
+        continue;
+      }
+      o.rotation.x += p.w.x * h; o.rotation.y += p.w.y * h; o.rotation.z += p.w.z * h;
+      if (o.position.y < p.r && p.v.y < 0) {
+        o.position.y = p.r;
+        if (p.v.y < -3 && this.clk < 2) { this.clk++; S.snd && (p.spring ? S.snd.boing() : S.snd.clank()); }
+        p.v.y *= -p.e; p.v.x *= 0.8; p.v.z *= 0.8; p.w.multiplyScalar(0.6); p.g = true;
+        if (p.wheel && Math.hypot(p.v.x, p.v.z) > 1.2) { p.roll = true; p.ang = 0; p.v.y = 0; continue; }
+        if (Math.abs(p.v.y) < 1.2) {
+          p.v.y = 0; p.v.x *= 0.5; p.v.z *= 0.5;
+          if (p.flat) { const up = V3(0, 1, 0).applyQuaternion(o.quaternion), e = new T.Euler().setFromQuaternion(o.quaternion, 'YXZ'); p.qT = new T.Quaternion().setFromEuler(new T.Euler(up.y < 0 ? Math.PI : 0, e.y, 0, 'YXZ')); p.st = 1; } else p.st = 2;
+        }
+      }
+    }
+    // 스프라이트
+    for (let i = this.fx.length - 1; i >= 0; i--) {
+      const f = this.fx[i]; f.t += h; const u = f.t / f.life; if (u >= 1) { this.grp.remove(f.s); this.fx.splice(i, 1); continue; }
+      f.v.y += f.g * h; f.v.multiplyScalar(Math.exp(-1.2 * h)); f.s.position.addScaledVector(f.v, h);
+      f.s.scale.setScalar(f.s0 + (f.s1 - f.s0) * (1 - Math.pow(1 - u, 2.2))); f.s.material.opacity = f.op * Math.pow(1 - u, 1.3);
+    }
+    // 충격파
+    const ru = Math.min(1, rt / 0.8), rs = 1 + 20 * (1 - Math.pow(1 - ru, 2.4)); this.ring.scale.setScalar(rs); this.ring.material.opacity = Math.pow(1 - ru, 1.5);
+    this.gring.scale.setScalar(1 + 28 * (1 - Math.pow(1 - ru, 2))); this.gring.material.opacity = Math.pow(1 - ru, 1.3) * 0.8;
+    // 불티
+    const pa = this.emb.geometry.attributes.position.array, ev = this.ev;
+    for (let i = 0; i < ev.length; i++) { const v = ev[i]; if (pa[i * 3 + 1] <= 0.02 && v.y <= 0) continue; v.y -= 6 * h; pa[i * 3] += v.x * h; pa[i * 3 + 1] = Math.max(0, pa[i * 3 + 1] + v.y * h); pa[i * 3 + 2] += v.z * h; if (pa[i * 3 + 1] === 0) { v.set(0, 0, 0); } }
+    this.emb.geometry.attributes.position.needsUpdate = true; this.emb.material.opacity = Math.max(0, 1 - rt / 5);
+    // 차체 잔불·연기
+    this.sT -= h; if (this.sT <= 0 && rt < 9 && this.body) {
+      this.sT = 0.09; const bp = this.body.o.position;
+      if (rt > 1.5) this.fx1({ p: bp.clone().add(V3(rn0(0.9), 0.1, rn0(0.5))), v: V3(rn0(0.3), 1.8, rn0(0.3)), g: 0.5, s0: 0.5, s1: 1.7, life: 0.55, col: lin(0xff8a2a).multiplyScalar(2), add: true, op: 0.8 });
+      if (this.kT-- <= 0) { this.kT = 1; this.fx1({ p: bp.clone().add(V3(rn0(0.9), 0.3, rn0(0.5))), v: V3(rn0(0.3) + 0.3, 1.5, rn0(0.3)), g: -0.2, s0: 0.8, s1: 3.4, life: 3, col: lin(0x1b2a33), add: false, op: 0.5 }); }
+    }
+  }
+};
+const rn0 = a => (Math.random() * 2 - 1) * a;
+
+/* ===== 렌더 루프 · 조작 · 소리 ===== */
+let renderer, scene, camera, composer, U, roadMesh, skyMesh, starMesh, trRoad, trBody;
+function makeSound() {
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+  const ctx = new AC(), master = ctx.createGain(); master.gain.value = 0.55; master.connect(ctx.destination);
+  const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+  o1.type = 'sawtooth'; o1.frequency.value = 46; o2.type = 'square'; o2.frequency.value = 92; lp.type = 'lowpass'; lp.frequency.value = 170; g.gain.value = 0;
+  o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(master); o1.start(); o2.start();
+  const snd = { ctx, on: true, lvl: 0,
+    setLevel(v) { this.lvl = v; g.gain.setTargetAtTime(this.on ? v * 0.09 : 0, ctx.currentTime, 0.35); },
+    thump(k) { if (!this.on) return; const t = ctx.currentTime, o = ctx.createOscillator(), gg = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(100, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.2);
+      gg.gain.setValueAtTime(0.0001, t); gg.gain.exponentialRampToValueAtTime(0.1 + 0.4 * k, t + 0.012); gg.gain.exponentialRampToValueAtTime(0.0001, t + 0.32); o.connect(gg); gg.connect(master); o.start(t); o.stop(t + 0.34); },
+    tick() { if (!this.on) return; const t = ctx.currentTime, o = ctx.createOscillator(), gg = ctx.createGain(); o.type = 'sine'; o.frequency.value = 880; gg.gain.setValueAtTime(0.0001, t); gg.gain.exponentialRampToValueAtTime(0.05, t + 0.005); gg.gain.exponentialRampToValueAtTime(0.0001, t + 0.09); o.connect(gg); gg.connect(master); o.start(t); o.stop(t + 0.1); },
+    boom() { if (!this.on) return; const t = ctx.currentTime, nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const n = ctx.createBufferSource(); n.buffer = nb; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(6000, t); lp.frequency.exponentialRampToValueAtTime(60, t + 1.7);
+      const ng = ctx.createGain(); ng.gain.setValueAtTime(0.0001, t); ng.gain.exponentialRampToValueAtTime(1.3, t + 0.012); ng.gain.exponentialRampToValueAtTime(0.0001, t + 1.9); n.connect(lp); lp.connect(ng); ng.connect(master); n.start(t); n.stop(t + 2);
+      const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(24, t + 1); og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(1.4, t + 0.02); og.gain.exponentialRampToValueAtTime(0.0001, t + 1.2); o.connect(og); og.connect(master); o.start(t); o.stop(t + 1.3); },
+    clank() { if (!this.on) return; const t = ctx.currentTime, b = ctx.createBuffer(1, 4410, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+      const s = ctx.createBufferSource(); s.buffer = b; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1500 + Math.random() * 2500; bp.Q.value = 6; const g2 = ctx.createGain(); g2.gain.value = 0.5; s.connect(bp); bp.connect(g2); g2.connect(master); s.start(t); },
+    boing() { if (!this.on) return; const t = ctx.currentTime, o = ctx.createOscillator(), g2 = ctx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(260, t); for (let i = 1; i <= 6; i++) o.frequency.exponentialRampToValueAtTime(i % 2 ? 620 : 300, t + i * 0.07);
+      g2.gain.setValueAtTime(0.0001, t); g2.gain.exponentialRampToValueAtTime(0.18, t + 0.01); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.5); o.connect(g2); g2.connect(master); o.start(t); o.stop(t + 0.52); },
+    toggle() { this.on = !this.on; this.setLevel(this.lvl); return this.on; } };
+  return snd;
+}
+
+function initGL() {
+  const hasComp = !!(T.EffectComposer && T.UnrealBloomPass && T.RenderPass && T.ShaderPass && T.GammaCorrectionShader);
+  renderer = new T.WebGLRenderer({ canvas: $('gl'), antialias: !hasComp, powerPreference: 'high-performance' });
+  renderer.outputEncoding = T.sRGBEncoding; renderer.setPixelRatio(1); renderer.setClearColor(lin(COL.bg), 1);
+  scene = new T.Scene(); scene.environment = makeEnv(renderer);
+  camera = new T.PerspectiveCamera(40, 16 / 9, 0.05, 2000);
+  U = { uBg: { value: lin(COL.bg) }, uCy: { value: lin(COL.cy) }, uAm: { value: lin(COL.am) }, uReveal: { value: 0 }, uCars: { value: [V3(), V3(), V3()] }, uLit: { value: [0, 0, 0] } };
+  window.U = U;
+  roadMesh = buildRoad(U); scene.add(roadMesh); skyMesh = buildSky(U); scene.add(skyMesh);
+  const gt = glowTexture(); scene.add(buildDust(gt)); scene.add(buildPosts(gt)); starMesh = buildStars(gt); scene.add(starMesh);
+  const dl = new T.DirectionalLight(0xbfe8ff, 0.5); dl.position.set(-8, 12, 10); scene.add(dl);
+  [[1000, 0], [400, 3.6], [6000, -3.6]].forEach(([c, z], i) => { const car = makeCar(); car.root.visible = false; scene.add(car.root); S.cars.push(car); S.sims.push(new CarSim(i, c, z)); });
+  S.sims[1].active = S.sims[2].active = false;
+  S.rig = makeRig(); scene.add(S.rig.root); S.rg = newRg();
+  S.rec0 = new Rec(['t', 'vrel', 'P', 'E', 'xs'], 900); S.trail = [];
+  const mk = col => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(300 * 3), 3)); g.setDrawRange(0, 0); const l = new T.Line(g, new T.LineBasicMaterial({ color: lin(col).multiplyScalar(1.6), transparent: true })); l.frustumCulled = false; scene.add(l); return l; };
+  trRoad = mk(COL.cy); trBody = mk(COL.am);
+  if (hasComp) {
+    try {
+      const rt = new T.WebGLMultisampleRenderTarget(16, 16, { type: T.HalfFloatType, format: T.RGBAFormat });
+      composer = new T.EffectComposer(renderer, rt); composer.addPass(new T.RenderPass(scene, camera));
+      S.bloom = new T.UnrealBloomPass(new T.Vector2(16, 16), 0.5, 0.45, 0.88); composer.addPass(S.bloom); composer.addPass(new T.ShaderPass(T.GammaCorrectionShader));
+    } catch (e) { composer = null; console.warn('composer', e); }
+  }
+}
+function resize() {
+  const s = Math.min(innerWidth / 1920, innerHeight / 1080); S.scale = s;
+  $('stage').style.transform = 'translate(-50%,-50%) scale(' + s + ')';
+  const dprc = Math.min(window.devicePixelRatio || 1, 1.5); let bw = Math.round(1920 * s * dprc), bh = Math.round(1080 * s * dprc);
+  if (bw > 2560) { bh = Math.round(bh * 2560 / bw); bw = 2560; }
+  bw = Math.max(bw, 320); bh = Math.max(bh, 180);
+  if (renderer) { renderer.setSize(bw, bh, false); if (composer) composer.setSize(bw, bh); if (S.bloom) S.bloom.setSize(bw, bh); }
+  $('gl').style.width = '1920px'; $('gl').style.height = '1080px';
+  APP.px = Math.max(1, bw / 1920 * 1.0); for (const k in PL) PL[k].fit();
+}
+
+/* ---- 조작 ---- */
+function applySteps() {
+  const ov = $(SC[S.idx].ui); ov.querySelectorAll('[data-s]').forEach(e => { const s = +e.dataset.s, en = e.dataset.e ? +e.dataset.e : 99; e.classList.toggle('on', S.step >= s && S.step <= en); });
+  const sc = SC[S.idx]; sc.onStep && sc.onStep(S.step);
+}
+function goto(i, step, force) {
+  i = clamp(i, 0, SC.length - 1); if (i === S.idx && !force) return;
+  const prev = S.idx; if (prev >= 0) { SC[prev].leave && SC[prev].leave(); }
+  S.prevScene = prev + 1; S.prevRig = prev >= 3 && prev <= 8;
+  CAM.from = { pos: CAM.pos.clone(), tgt: CAM.tgt.clone(), fov: CAM.fov, sx: CAM.sx, sy: CAM.sy }; CAM.trans = prev < 0 ? 1 : 0;
+  S.idx = i; S.step = step || 0; S.ts = 0; const sc = SC[i];
+  S.timeScale = sc.ts; S.noWrap = !!sc.noWrap; S.tg = Object.assign({ car: 1, cars3: 0, shell: 1, susp: 0, rig: 0, ext: 0 }, sc.tg);
+  S.trailOn = !!sc.trail; if (S.trailOn) S.trail.length = 0; S.rg.active = false;
+  document.querySelectorAll('.ov').forEach(o => o.classList.remove('on')); $(sc.ui).classList.add('on');
+  sc.enter && sc.enter(); applySteps();
+  $('pgc').textContent = String(i + 1).padStart(2, '0');
+  document.querySelectorAll('#ticks i').forEach((e, k) => { e.className = k < i ? 'd' : k === i ? 'c' : ''; });
+  $('slow').classList.toggle('on', S.timeScale < 0.95); $('slowv').textContent = S.timeScale.toFixed(1);
+  S.snd && S.snd.tick();
+}
+function next() { const sc = SC[S.idx]; if (S.idx === 0 && S.ts < 19.6) { sc.skip(); return; } if (S.step < sc.steps) { S.step++; applySteps(); S.snd && S.snd.tick(); } else goto(S.idx + 1); }
+function prevS() { if (S.step > 0) { S.step--; applySteps(); } else if (S.idx > 0) goto(S.idx - 1, SC[S.idx - 1].steps); }
+
+/* ---- 매 프레임 ---- */
+function updateVis(dt) {
+  const k = 1 - Math.exp(-dt * 3.4), tg = S.tg, c = S.cur;
+  for (const key of ['car', 'cars3', 'shell', 'susp', 'rig', 'ext']) c[key] += (tg[key] - c[key]) * k;
+  S.cars.forEach((car, i) => { car.aAll = i === 0 ? c.car : c.cars3; car.aShell = c.shell; car.aSusp = c.susp; applyCarAlpha(car); });
+  S.rig.aAll = c.rig; S.rig.ext = c.ext; applyRigAlpha(S.rig);
+}
+function poseAll() {
+  S.sims.forEach((c, i) => { if (S.cars[i].aAll < 0.01) return; poseCar(S.cars[i], { x: c.x, z: c.z, xsF: c.qf.xs, xsR: c.qr.xs, xuF: c.qf.xu, xuR: c.qr.xu, spin: c.spin, PF: c.qf.P, PR: c.qr.P }); });
+  if (S.forceGlow) S.cars[0].M.tube.emissiveIntensity = Math.max(S.cars[0].M.tube.emissiveIntensity, S.forceGlow);
+  const R = S.rg, e = S.cur.ext;
+  if (R.active) {
+    if (e > 0.02 && R.mode === 'sdof') { R.mode = 'qc'; R.qc.reset(R.s); R.recQ.clear(); }
+    if (e < 0.02 && R.mode === 'qc') { R.mode = 'sdof'; R.sd.reset(); R.rec.clear(); R.hold = 0; }
+  }
+  const q = R.mode === 'qc';
+  if (S.rig.root.visible) poseRig(S.rig, { ext: e, bx: (1 - e) * R.sd.x + e * (q ? R.qc.xs : 0), ux: R.qc.xu, yr: R.qc.y, s0: R.s, Fs: -KS * R.sd.x, Fd: -CS * R.sd.v, v: R.sd.v, a: R.sd.a, P: q ? R.qc.P : R.sd.P });
+  // 궤적선
+  if (S.trailOn) {
+    const L = S.trail, pa = trRoad.geometry.attributes.position.array, pb = trBody.geometry.attributes.position.array;
+    for (let i = 0; i < L.length; i++) { const p = L[i]; pa[i * 3] = p[0]; pa[i * 3 + 1] = 1.95 + 4 * p[1]; pa[i * 3 + 2] = 0; pb[i * 3] = p[0]; pb[i * 3 + 1] = 1.95 + 4 * p[2]; pb[i * 3 + 2] = 0; }
+    trRoad.geometry.attributes.position.needsUpdate = trBody.geometry.attributes.position.needsUpdate = true; trRoad.geometry.setDrawRange(0, L.length); trBody.geometry.setDrawRange(0, L.length);
+  }
+  trRoad.visible = trBody.visible = S.trailOn;
+  U.uCars.value.forEach((v, i) => v.set(S.sims[i].x + 2.3, 0, S.sims[i].z));
+  if (S.idx !== 0 || S.ts > 4) S.sims.forEach((c, i) => { U.uLit.value[i] = S.cars[i].aAll; });
+}
+function updateCamera(dt) {
+  const d = SC[S.idx].cam(S.ts); let p = d.p, t = d.t, fov = d.fov, sx = d.sx, sy = d.sy;
+  if (CAM.trans < 1) { CAM.trans = Math.min(1, CAM.trans + dt / CAM.dur); const w = sstep(0, 1, CAM.trans), f = CAM.from; p = f.pos.clone().lerp(p, w); t = f.tgt.clone().lerp(t, w); fov = lerp(f.fov, fov, w); sx = lerp(f.sx, sx, w); sy = lerp(f.sy, sy, w); }
+  CAM.pos.copy(p); CAM.tgt.copy(t); CAM.fov = fov; CAM.sx = sx; CAM.sy = sy;
+  camera.position.copy(p); if (BOOM.shake > 0.002) camera.position.add(V3(rn0(BOOM.shake), rn0(BOOM.shake), rn0(BOOM.shake) * 0.5)); camera.lookAt(t); camera.fov = fov; camera.setViewOffset(1920, 1080, -sx * 1920, -sy * 1080, 1920, 1080); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  skyMesh.position.copy(p); starMesh.position.copy(p);
+}
+const _tp = {};
+function updateTags(dt) {
+  const sc = SC[S.idx], vis = sc.tagVis ? sc.tagVis(S.step) : {}, on = {}, k = 1 - Math.exp(-(dt || 0.016) * 14);
+  const gl = [...$(sc.ui).querySelectorAll('.glass,.ttl')].filter(e => e.offsetParent && getComputedStyle(e).opacity > 0.3).map(e => { const r = e.getBoundingClientRect(), sc2 = S.scale || 1, st = $('stage').getBoundingClientRect(); return { l: (r.left - st.left) / sc2 - 30, r: (r.right - st.left) / sc2 + 30, t: (r.top - st.top) / sc2 - 24, b: (r.bottom - st.top) / sc2 + 24 }; });
+  (sc.tags || []).forEach(([id, fn]) => {
+    if (vis[id] === false || vis[id] === undefined && sc.tagVis) return; const p = fn().project(camera); if (p.z > 1) return;
+    let x = (p.x * 0.5 + 0.5) * 1920, y = (-p.y * 0.5 + 0.5) * 1080, q = _tp[id];
+    if (!q || q.sc !== S.idx) q = _tp[id] = { x, y, sc: S.idx }; else { q.x += (x - q.x) * k; q.y += (y - q.y) * k; }
+    if (gl.some(g => q.x > g.l && q.x < g.r && q.y > g.t && q.y < g.b)) return;
+    $(id).style.transform = 'translate(' + q.x.toFixed(1) + 'px,' + q.y.toFixed(1) + 'px)'; on[id] = true;
+  });
+  document.querySelectorAll('.tag').forEach(el => el.classList.toggle('on', !!on[el.id]));
+}
+let _lv = 0;
+function update(dt) {
+  const sc = SC[S.idx]; S.ts += dt * (S.idx === 0 ? 1.6 : 1); S.simAcc += dt * S.timeScale; const h = 1 / 480; let n = 0;
+  while (S.simAcc >= h && n < 80) { simStep(h); S.simAcc -= h; n++; } if (n >= 80) S.simAcc = 0;
+  if (!S.noWrap && S.sims[0].x >= 200) shiftWorld(-80);
+  sc.upd && sc.upd(dt); updateVis(dt); poseAll(); updateCamera(dt); updateTags(dt); sc.draw && sc.draw();
+  if (S.snd) { _lv += dt; if (_lv > 0.15) { _lv = 0; const c = S.sims[0], d = Math.abs(CAM.pos.x - c.x); S.snd.setLevel(S.cur.car < 0.2 ? 0 : S.idx === 0 ? clamp(1.1 - d / 110, 0.08, 1) : 0.3); } }
+}
+function render() { if (composer) composer.render(); else renderer.render(scene, camera); }
+let _last = 0;
+function loop(now) { const dt = Math.min(0.05, (now - _last) / 1000 || 0.016); _last = now; if (S.started) { try { update(dt); } catch (e) { console.error(e); } } try { render(); } catch (e) { console.error(e); } requestAnimationFrame(loop); }
+
+function fitMath() {
+  document.querySelectorAll('.tex.d').forEach(el => {
+    const k = el.querySelector('.katex'); if (!k) return; el.style.fontSize = ''; const cw = el.parentNode.clientWidth - (parseFloat(getComputedStyle(el.parentNode).paddingLeft) || 0) - (parseFloat(getComputedStyle(el.parentNode).paddingRight) || 0);
+    const w = k.scrollWidth, fs = parseFloat(getComputedStyle(el).fontSize); if (w > cw && cw > 0) el.style.fontSize = (fs * cw / w * 0.97).toFixed(1) + 'px';
+  });
+}
+function renderMath() {
+  document.querySelectorAll('.tex').forEach(el => { try { katex.render(el.dataset.t, el, { displayMode: el.classList.contains('d'), throwOnError: false, strict: false }); } catch (e) { el.textContent = el.dataset.t; } });
+  fitMath(); setTimeout(fitMath, 1200); if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => setTimeout(fitMath, 200));
+}
+function start() {
+  if (S.started || !S.ready) return; S.started = true; $('u1').classList.add('on'); $('gate').classList.add('off');
+  try { S.snd = makeSound(); if (S.snd && S.snd.ctx.state === 'suspended') S.snd.ctx.resume(); } catch (e) { S.snd = null; }
+  setTimeout(() => $('gate').style.display = 'none', 1000);
+}
+function boot() {
+  const tk = $('ticks'); for (let i = 0; i < 13; i++) tk.appendChild(document.createElement('i'));
+  try { initGL(); } catch (e) { console.error(e); $('ldmsg').textContent = '이 브라우저에서 3D를 시작하지 못했다'; return; }
+  initPlots(); bindDraw(); resize(); renderMathSafe();
+  try { renderer.compile(scene, camera); } catch (e) { }
+  S.sims[0].reset(INTRO_X0); S.simT = 0; S.rec0.clear(); goto(0); $('u1').classList.remove('on'); try { update(0.001); } catch (e) { console.error(e); }
+  S.ready = true; $('ldmsg').textContent = '클릭하여 시작';
+  requestAnimationFrame(loop);
+}
+function renderMathSafe() { if (window.katex) renderMath(); else setTimeout(renderMathSafe, 300); }
+addEventListener('resize', resize);
+addEventListener('keydown', e => {
+  if (!S.started) { if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') { start(); e.preventDefault(); } return; }
+  if (e.target && e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); next(); }
+  else if (e.key === 'ArrowLeft' || e.key === 'PageUp' || e.key === 'Backspace') { e.preventDefault(); prevS(); }
+  else if (e.key === 'Home') goto(0, 0, true); else if (e.key === 'End') goto(SC.length - 1);
+  else if (e.key === 'f' || e.key === 'F') toggleFs(); else if (e.key === 'm' || e.key === 'M') toggleSnd();
+});
+function toggleFs() { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => { }); } catch (e) { } }
+function toggleSnd() { if (S.snd) { const on = S.snd.toggle(); $('bsn').style.opacity = on ? 1 : .4; } }
+$('bfs').onclick = toggleFs; $('bsn').onclick = toggleSnd; $('bpv').onclick = prevS; $('bnx').onclick = next;
+$('stage').addEventListener('click', e => { if (!S.started) { start(); return; } if (e.target.closest('input,button,.glass')) return; const r = $('stage').getBoundingClientRect(); (e.clientX - r.left) / r.width < 0.3 ? prevS() : next(); });
+let _tx = null; addEventListener('touchstart', e => { _tx = e.touches[0].clientX; }, { passive: true });
+addEventListener('touchend', e => { if (!S.started) { start(); return; } if (_tx === null) return; const dx = e.changedTouches[0].clientX - _tx; _tx = null; if (Math.abs(dx) > 50) dx < 0 ? next() : prevS(); }, { passive: true });
+let _hid; addEventListener('mousemove', () => { $('ctrl').classList.add('on'); $('ctrl2').classList.add('on'); clearTimeout(_hid); _hid = setTimeout(() => { $('ctrl').classList.remove('on'); $('ctrl2').classList.remove('on'); }, 2500); });
+$('c11').addEventListener('input', e => { const c = +e.target.value; S.sims[0].c = c; $('c11v').textContent = c; $('c11z').textContent = 'ζ = ' + (c / 4000).toFixed(2); $('mname').textContent = 'c = ' + c + ' N·s/m'; $('tg14t').textContent = '② c=' + c; });
+window.__S = S; window.__sc = () => scene; window.__cmp = () => composer; window.__goto = goto; window.__start = start; window.__step = k => { S.step = k; applySteps(); };
+window.__adv = sec => { const n = Math.round(sec * 60); for (let i = 0; i < n; i++) update(1 / 60); };
+window.__next = next;
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+
+addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) S.hidAt = Date.now(); else if (S.started && S.hidAt && Date.now() - S.hidAt > 20000) goto(0, 0, true); });
+$('gl').addEventListener('webglcontextlost', e => e.preventDefault());
+$('gl').addEventListener('webglcontextrestored', () => location.reload());
+
+</script>
+</body>
+</html>
