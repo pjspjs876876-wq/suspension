@@ -288,14 +288,14 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
   <div class="scrim" style="background:linear-gradient(270deg,rgba(2,6,11,.82) 0%,rgba(2,6,11,.4) 40%,rgba(2,6,11,0) 62%)"></div>
   <div class="kick" style="left:120px;top:96px">10<i>/</i>설명할 내용</div>
   <h2 class="ttl" style="left:120px;top:140px">상대속도와<br><em>누적 에너지</em></h2>
-  <div class="glass am" style="left:1060px;top:70px;width:740px;padding:20px 32px">
-    <p style="font-size:26px;line-height:1.5">2자유도 모델에서는 차체와 바퀴가 모두 움직이므로 두 부분의 상대적인 움직임을 고려해야 한다. 댐퍼는 차체와 바퀴 사이에 있으므로, 변형 속도는 속도 차이인 상대속도 <span class="tex" data-t="v_{rel}=\dot{x}_s-\dot{x}_u"></span>로 나타낼 수 있다. 따라서 순간 소산 동력과 누적 에너지는 다음과 같다.</p>
+  <div style="position:absolute;left:1060px;top:70px;width:740px;display:flex;flex-direction:column;gap:18px"><div class="glass am" style="position:relative;padding:20px 32px">
+    <p style="font-size:25px;line-height:1.45">2자유도 모델에서는 차체와 바퀴가 모두 움직이므로 두 부분의 상대적인 움직임을 고려해야 한다. 댐퍼는 차체와 바퀴 사이에 있으므로, 변형 속도는 속도 차이인 상대속도 <span class="tex" data-t="v_{rel}=\dot{x}_s-\dot{x}_u"></span>로 나타낼 수 있다. 따라서 순간 소산 동력과 누적 에너지는 다음과 같다.</p>
     <span class="tex d eqrow sm" data-t="P(t)=c_s\,(\dot{x}_s-\dot{x}_u)^2"></span>
     <div class="s" data-s="2"><span class="tex d eqrow sm" data-t="E=\int_0^T c_s(\dot{x}_s-\dot{x}_u)^2\,dt"></span></div>
   </div>
-  <div class="glass" style="left:1060px;top:420px;width:740px;padding:16px 24px 12px"><div class="cap" style="margin-bottom:2px">v<sub>rel</sub><b>m/s</b></div><canvas class="pl" id="p10a" data-w="692" data-h="150"></canvas>
-    <div class="cap" style="margin:6px 0 2px">P(t)<b>W</b></div><canvas class="pl" id="p10b" data-w="692" data-h="150"></canvas>
-    <div class="s" data-s="2"><div class="cap" style="margin:6px 0 2px;color:var(--am)">E(t)<b>J</b></div><canvas class="pl" id="p10c" data-w="692" data-h="150"></canvas></div></div>
+  <div class="glass" style="position:relative;padding:16px 24px 12px"><div class="cap" style="margin-bottom:2px">v<sub>rel</sub><b>m/s</b></div><canvas class="pl" id="p10a" data-w="692" data-h="112"></canvas>
+    <div class="cap" style="margin:6px 0 2px">P(t)<b>W</b></div><canvas class="pl" id="p10b" data-w="692" data-h="112"></canvas>
+    <div class="s" data-s="2"><div class="cap" style="margin:6px 0 2px;color:var(--am)">E(t)<b>J</b></div><canvas class="pl" id="p10c" data-w="692" data-h="112"></canvas></div></div></div>
   <div class="glass am" style="left:120px;top:690px;width:760px;padding:22px 32px"><div class="cap">Live readout</div>
     <div class="bar3" style="grid-template-columns:230px 1fr 1fr"><span>상대속도 v<sub>rel</sub></span><b id="r10a" style="text-align:left;font-size:30px">0.000 m/s</b><span></span>
     <span>순간 소산 동력 P</span><b id="r10b" style="text-align:left;font-size:30px">0 W</b><span></span>
